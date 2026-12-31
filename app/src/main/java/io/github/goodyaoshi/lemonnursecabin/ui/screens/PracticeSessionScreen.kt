@@ -37,6 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
+import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
 import io.github.goodyaoshi.lemonnursecabin.ui.PracticeUiState
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinProgressBar
@@ -206,6 +211,7 @@ fun PracticeSessionScreen(
             }
 
             Spacer(Modifier.height(14.dp))
+            var multiSelected by remember(currentQuestion.id) { mutableStateOf("") }
             when (QuestionType.fromCode(currentQuestion.type)) {
                 QuestionType.SINGLE -> {
                     val response = state.currentResponse
@@ -239,6 +245,68 @@ fun PracticeSessionScreen(
                                 "正确答案：${currentQuestion.answer}"
                             } else {
                                 "正确答案：${currentQuestion.answer}，看看解析再继续。"
+                            }
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        ExplanationCard(explanation = currentQuestion.explanation)
+                    }
+                }
+
+                QuestionType.MULTIPLE -> {
+                    val response = state.currentResponse
+                    val correctAnswer = currentQuestion.answer.trim().uppercase()
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        currentQuestion.options.forEachIndexed { index, option ->
+                            val letter = optionLetter(index)
+                            val visualState = when {
+                                response == null -> if (multiSelected.contains(letter)) {
+                                    ChoiceVisualState.SELECTED
+                                } else {
+                                    ChoiceVisualState.DEFAULT
+                                }
+
+                                correctAnswer.contains(letter) -> ChoiceVisualState.CORRECT
+                                response.userAnswer.uppercase().contains(letter) -> ChoiceVisualState.WRONG
+                                else -> ChoiceVisualState.DIMMED
+                            }
+                            OptionCard(
+                                letter = letter,
+                                text = stripOptionPrefix(option, index),
+                                state = visualState,
+                                onClick = if (response == null) {
+                                    {
+                                        multiSelected =
+                                            AnswerGrader.toggleMultipleAnswer(multiSelected, letter)
+                                    }
+                                } else {
+                                    null
+                                }
+                            )
+                        }
+                    }
+                    if (response == null) {
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "多选题：至少选择 2 项，全部选对才得分",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        PrimaryActionButton(
+                            text = if (multiSelected.isBlank()) "请选择答案" else "提交答案（$multiSelected）",
+                            onClick = { onSubmitObjective(multiSelected) },
+                            enabled = multiSelected.length >= 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Spacer(Modifier.height(14.dp))
+                        FeedbackBanner(
+                            correct = response.isCorrect,
+                            text = if (response.isCorrect) "回答正确！" else "回答错误",
+                            detail = if (response.isCorrect) {
+                                "正确答案：$correctAnswer"
+                            } else {
+                                "正确答案：$correctAnswer，你的选择：${response.userAnswer}。看看解析再继续。"
                             }
                         )
                         Spacer(Modifier.height(12.dp))

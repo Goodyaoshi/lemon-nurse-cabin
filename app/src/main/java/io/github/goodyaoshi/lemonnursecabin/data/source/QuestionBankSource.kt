@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 
 object QuestionBankConfig {
     const val ASSET_FILE = "questions.json"
-    const val VERSION = "1.7.0"
+    const val VERSION = "1.8.0"
 }
 
 class QuestionBankException(message: String) : Exception(message)
@@ -110,6 +110,29 @@ object QuestionBankValidator {
                     }
                 }
 
+                QuestionType.MULTIPLE -> {
+                    if (dto.options.size != 4) {
+                        error("多选题必须提供 4 个选项")
+                    } else {
+                        dto.options.forEachIndexed { optionIndex, option ->
+                            val letter = 'A' + optionIndex
+                            val pattern = Regex("^$letter[.．、]\\s*\\S")
+                            if (!pattern.containsMatchIn(option.trim())) {
+                                error("选项 ${letter} 必须以“$letter. ”开头")
+                            }
+                        }
+                    }
+                    val answer = dto.answer.trim()
+                    val normalized = ('A'..'D').filter { letter -> letter in answer }.joinToString("")
+                    val wellFormed = answer.length in 2..4 &&
+                        answer.all { letter -> letter.toString() in singleAnswers } &&
+                        normalized.length == answer.length &&
+                        answer == normalized
+                    if (!wellFormed) {
+                        error("多选题 answer 必须为 2～4 个不重复的大写字母且按字母顺序排列，如 ABD")
+                    }
+                }
+
                 QuestionType.JUDGE -> {
                     if (dto.answer.trim() !in judgeAnswers) {
                         error("判断题 answer 必须为 正确 / 错误")
@@ -123,7 +146,7 @@ object QuestionBankValidator {
                     }
                 }
 
-                null -> error("type 必须是 single / judge / short / case 之一")
+                null -> error("type 必须是 single / multiple / judge / short / case 之一")
             }
         }
         return errors

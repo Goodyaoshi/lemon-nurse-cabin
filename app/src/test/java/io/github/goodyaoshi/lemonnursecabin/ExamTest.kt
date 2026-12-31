@@ -40,7 +40,7 @@ class ExamTest {
         subject: String = Subject.INTERNAL.label,
         chapter: String = "第一章",
         answer: String = "B",
-        options: List<String> = if (type == QuestionType.SINGLE) {
+        options: List<String> = if (type == QuestionType.SINGLE || type == QuestionType.MULTIPLE) {
             listOf("A. 甲", "B. 乙", "C. 丙", "D. 丁")
         } else {
             emptyList()
@@ -70,45 +70,34 @@ class ExamTest {
 
     private fun fullBank(): List<QuestionEntity> {
         val subjects = Subject.entries
-        val single = (0 until 75).map { index ->
-            val subject = subjects[index % subjects.size].label
+        val single = (0 until 150).map { index ->
             question(
                 id = "single-$index",
                 type = QuestionType.SINGLE,
-                subject = subject,
+                subject = subjects[index % subjects.size].label,
                 chapter = "章节${index % 5}",
                 answer = if (index % 2 == 0) "B" else "C"
             )
         }
-        val short = (0 until 9).map { index ->
-            val subject = subjects[index % subjects.size].label
+        val multiple = (0 until 30).map { index ->
             question(
-                id = "short-$index",
-                type = QuestionType.SHORT,
-                subject = subject,
-                chapter = "章节${index % 3}",
-                answer = "简答参考答案"
+                id = "multiple-$index",
+                type = QuestionType.MULTIPLE,
+                subject = subjects[index % subjects.size].label,
+                chapter = "章节${index % 5}",
+                answer = if (index % 2 == 0) "ABD" else "AC"
             )
         }
-        val case = (0 until 3).map { index ->
-            val subject = subjects[index % subjects.size].label
-            question(
-                id = "case-$index",
-                type = QuestionType.CASE,
-                subject = subject,
-                chapter = "章节$index",
-                answer = "案例参考答案"
-            )
-        }
-        val judge = (0 until 5).map { index ->
+        val judge = (0 until 90).map { index ->
             question(
                 id = "judge-$index",
                 type = QuestionType.JUDGE,
                 subject = subjects[index % subjects.size].label,
-                answer = "正确"
+                chapter = "章节${index % 5}",
+                answer = if (index % 2 == 0) "正确" else "错误"
             )
         }
-        return single + short + case + judge
+        return single + multiple + judge
     }
 
     private fun loadSampleQuestions(): List<QuestionEntity> {
@@ -124,57 +113,48 @@ class ExamTest {
     fun assembleExam_fullBank_generatesStandardPaper() {
         val paper = assembleExam(fullBank(), Random(2026))
 
-        assertEquals(87, paper.totalQuestions)
+        assertEquals(270, paper.totalQuestions)
         assertEquals(300, paper.totalScore)
         assertEquals(210, paper.passScore)
         assertFalse(paper.shortened)
         assertTrue(paper.shortage.isEmpty())
-        assertEquals(87, paper.questions.map { it.question.id }.toSet().size)
-        assertTrue(paper.questions.none { it.question.type == QuestionType.JUDGE.code })
+        assertEquals(270, paper.questions.map { it.question.id }.toSet().size)
 
         val counts = paper.questions.groupingBy { it.question.type }.eachCount()
-        assertEquals(75, counts["single"])
-        assertEquals(9, counts["short"])
-        assertEquals(3, counts["case"])
+        assertEquals(150, counts["single"])
+        assertEquals(30, counts["multiple"])
+        assertEquals(90, counts["judge"])
 
-        val singleBySubject = paper.questions
-            .filter { it.question.type == QuestionType.SINGLE.code }
-            .groupingBy { it.question.subject }
-            .eachCount()
         Subject.entries.forEach { subject ->
-            assertEquals(25, singleBySubject[subject.label])
+            val bySubject = paper.questions.filter { it.question.subject == subject.label }
+            assertEquals(50, bySubject.count { it.question.type == QuestionType.SINGLE.code })
+            assertEquals(10, bySubject.count { it.question.type == QuestionType.MULTIPLE.code })
+            assertEquals(30, bySubject.count { it.question.type == QuestionType.JUDGE.code })
         }
     }
 
     @Test
-    fun assembleExam_sampleBank_degradesAndReportsShortage() {
+    fun assembleExam_sampleBank_generatesFullPaper() {
         val sample = loadSampleQuestions()
         val paper = assembleExam(sample, Random(2026))
 
-        // 当前内置题库：单选 1288、简答 3、案例 4（判断题不参与组卷）。
-        // 单选题量足够；简答缺 6；案例够用不形成缺口 → 共 81 题、满分 240、合格线 168。
-        assertEquals(81, paper.totalQuestions)
-        assertEquals(240, paper.totalScore)
-        assertEquals(168, paper.passScore)
-        assertTrue(paper.shortened)
+        // 当前内置题库：单选 1288、多选 607、判断 1705，三类题量均充足，模考满配。
+        assertEquals(270, paper.totalQuestions)
+        assertEquals(300, paper.totalScore)
+        assertEquals(210, paper.passScore)
+        assertFalse(paper.shortened)
+        assertTrue(paper.shortage.isEmpty())
+        assertEquals(270, paper.questions.map { it.question.id }.toSet().size)
         assertEquals(
-            mapOf(QuestionType.SHORT to 6),
-            paper.shortage
-        )
-        assertEquals(0, paper.shortage[QuestionType.SINGLE] ?: 0)
-        assertEquals(0, paper.shortage[QuestionType.CASE] ?: 0)
-        assertEquals(81, paper.questions.map { it.question.id }.toSet().size)
-        assertTrue(paper.questions.none { it.question.type == QuestionType.JUDGE.code })
-        assertEquals(
-            mapOf("single" to 75, "short" to 3, "case" to 3),
+            mapOf("single" to 150, "multiple" to 30, "judge" to 90),
             paper.questions.groupingBy { it.question.type }.eachCount()
         )
 
         val preview = previewExam(sample)
-        assertEquals(81, preview.totalQuestions)
-        assertEquals(240, preview.totalScore)
-        assertEquals(168, preview.passScore)
-        assertTrue(preview.shortened)
+        assertEquals(270, preview.totalQuestions)
+        assertEquals(300, preview.totalScore)
+        assertEquals(210, preview.passScore)
+        assertFalse(preview.shortened)
         assertTrue(preview.canStart)
         assertEquals(paper.shortage, preview.shortage)
     }
@@ -191,50 +171,50 @@ class ExamTest {
                 answer = if (index % 2 == 0) "B" else "C"
             )
         }
-        val shorts = (0 until 3).map { index ->
+        val multiples = (0 until 2).map { index ->
             question(
-                id = "small-short-$index",
-                type = QuestionType.SHORT,
+                id = "small-multiple-$index",
+                type = QuestionType.MULTIPLE,
                 subject = subjects[index % subjects.size].label,
                 chapter = "章节$index",
-                answer = "简答参考答案"
+                answer = "AB"
             )
         }
-        val cases = (0 until 2).map { index ->
+        val judges = (0 until 5).map { index ->
             question(
-                id = "small-case-$index",
-                type = QuestionType.CASE,
+                id = "small-judge-$index",
+                type = QuestionType.JUDGE,
                 subject = subjects[index % subjects.size].label,
                 chapter = "章节$index",
-                answer = "案例参考答案"
+                answer = "正确"
             )
         }
-        val smallBank = singles + shorts + cases
+        val smallBank = singles + multiples + judges
 
         val preview = previewExam(smallBank)
-        assertEquals(15, preview.totalQuestions)
-        assertEquals(90, preview.totalScore)
-        assertEquals(63, preview.passScore)
+        assertEquals(17, preview.totalQuestions)
+        assertEquals(19, preview.totalScore)
+        assertEquals(14, preview.passScore)
         assertTrue(preview.shortened)
         assertTrue(preview.canStart)
         assertEquals(
             mapOf(
-                QuestionType.SINGLE to 65,
-                QuestionType.SHORT to 6,
-                QuestionType.CASE to 1
+                QuestionType.SINGLE to 140,
+                QuestionType.MULTIPLE to 28,
+                QuestionType.JUDGE to 85
             ),
             preview.shortage
         )
 
         val paper = assembleExam(smallBank, Random(2026))
-        assertEquals(15, paper.totalQuestions)
-        assertEquals(90, paper.totalScore)
-        assertEquals(63, paper.passScore)
+        assertEquals(17, paper.totalQuestions)
+        assertEquals(19, paper.totalScore)
+        assertEquals(14, paper.passScore)
         assertTrue(paper.shortened)
         assertEquals(preview.shortage, paper.shortage)
-        assertEquals(15, paper.questions.map { it.question.id }.toSet().size)
+        assertEquals(17, paper.questions.map { it.question.id }.toSet().size)
         assertEquals(
-            mapOf("single" to 10, "short" to 3, "case" to 2),
+            mapOf("single" to 10, "multiple" to 2, "judge" to 5),
             paper.questions.groupingBy { it.question.type }.eachCount()
         )
     }
@@ -256,16 +236,16 @@ class ExamTest {
         ExamPaper(questions = examQuestions.toList(), sections = emptyList())
 
     @Test
-    fun gradeExam_gradesObjectiveAndMarksSubjectivePending() {
+    fun gradeExam_gradesAllObjectiveTypes() {
         val single1 = question("s1", QuestionType.SINGLE, answer = "B")
         val single2 = question("s2", QuestionType.SINGLE, answer = "B")
-        val short = question("sh1", QuestionType.SHORT, answer = "参考答案")
-        val case = question("ca1", QuestionType.CASE, answer = "案例答案")
+        val multiple = question("m1", QuestionType.MULTIPLE, answer = "ABD")
+        val judge = question("j1", QuestionType.JUDGE, answer = "正确")
         val paper = paperOf(
-            ExamQuestion(single1, 2),
-            ExamQuestion(single2, 2),
-            ExamQuestion(short, 10),
-            ExamQuestion(case, 20)
+            ExamQuestion(single1, 1),
+            ExamQuestion(single2, 1),
+            ExamQuestion(multiple, 2),
+            ExamQuestion(judge, 1)
         )
 
         val result = gradeExam(
@@ -273,46 +253,35 @@ class ExamTest {
             answers = mapOf(
                 "s1" to "B",
                 "s2" to "A",
-                "sh1" to "我的简答"
+                "m1" to "d, b a",
+                "j1" to "正确"
             ),
             startedAtMillis = 1_000L,
             submittedAtMillis = 61_000L,
             autoSubmitted = false
         )
 
-        assertEquals(34, result.totalScore)
-        assertEquals(24, result.passScore)
-        assertEquals(2, result.earnedScore)
-        assertFalse(result.passed)
+        assertEquals(5, result.totalScore)
+        assertEquals(4, result.passScore)
+        assertEquals(4, result.earnedScore)
+        assertTrue(result.passed)
         assertEquals(60_000L, result.durationMillis)
         assertFalse(result.autoSubmitted)
-        assertEquals(1, result.correctCount)
+        assertEquals(3, result.correctCount)
         assertEquals(1, result.wrongCount)
-        assertEquals(1, result.unansweredCount)
-        assertEquals(1, result.pendingCount)
-        assertEquals(3, result.answeredCount)
-        assertEquals(2, result.wrongItems.size)
-        assertEquals(1, result.pendingItems.size)
-        assertEquals(33, result.accuracyPercent)
+        assertEquals(0, result.unansweredCount)
+        assertEquals(0, result.pendingCount)
+        assertEquals(4, result.answeredCount)
+        assertEquals(1, result.wrongItems.size)
+        assertTrue(result.pendingItems.isEmpty())
 
-        val singleSection = result.sectionResults.first { it.type == QuestionType.SINGLE }
-        assertEquals(2, singleSection.totalCount)
-        assertEquals(1, singleSection.correctCount)
-        assertEquals(4, singleSection.totalPoints)
-        assertEquals(2, singleSection.earnedPoints)
+        val multipleSection = result.sectionResults.first { it.type == QuestionType.MULTIPLE }
+        assertEquals(1, multipleSection.totalCount)
+        assertEquals(1, multipleSection.correctCount)
+        assertEquals(2, multipleSection.totalPoints)
+        assertEquals(2, multipleSection.earnedPoints)
 
-        val shortSection = result.sectionResults.first { it.type == QuestionType.SHORT }
-        assertEquals(1, shortSection.totalCount)
-        assertEquals(0, shortSection.earnedPoints)
-
-        assertEquals(
-            ExamItemStatus.UNANSWERED,
-            result.items.first { it.question.id == "ca1" }.status
-        )
-        assertEquals(
-            ExamItemStatus.PENDING_SELF,
-            result.items.first { it.question.id == "sh1" }.status
-        )
+        assertTrue(result.items.none { it.status == ExamItemStatus.PENDING_SELF })
     }
 
     @Test
@@ -594,12 +563,14 @@ class ExamTest {
 
     @Test
     fun examConfig_matchesConfirmedStandard() {
-        assertEquals(87, ExamConfig.totalQuestions)
+        assertEquals(270, ExamConfig.totalQuestions)
         assertEquals(300, ExamConfig.totalScore)
         assertEquals(210, ExamConfig.PASS_SCORE)
         assertEquals(150, ExamConfig.DURATION_MINUTES)
         assertEquals(3, ExamConfig.sections.size)
         assertNotNull(ExamConfig.sections.firstOrNull { it.type == QuestionType.SINGLE })
-        assertTrue(ExamConfig.sections.none { it.type == QuestionType.JUDGE })
+        assertNotNull(ExamConfig.sections.firstOrNull { it.type == QuestionType.MULTIPLE })
+        assertNotNull(ExamConfig.sections.firstOrNull { it.type == QuestionType.JUDGE })
+        assertTrue(ExamConfig.sections.none { it.type == QuestionType.SHORT || it.type == QuestionType.CASE })
     }
 }

@@ -21,7 +21,7 @@ class GradingTest {
         difficulty = "基础",
         cognitiveLevel = "记忆",
         question = "测试题干",
-        options = if (type == "single") listOf("A. 甲", "B. 乙", "C. 丙", "D. 丁") else emptyList(),
+        options = if (type == "single" || type == "multiple") listOf("A. 甲", "B. 乙", "C. 丙", "D. 丁") else emptyList(),
         answer = answer,
         explanation = "测试解析",
         scoringPoints = emptyList(),
@@ -48,12 +48,33 @@ class GradingTest {
     }
 
     @Test
-    fun objectiveTypeDetection_coversSingleAndJudgeOnly() {
+    fun objectiveTypeDetection_coversSingleMultipleAndJudge() {
         assertTrue(AnswerGrader.isObjectiveType("single"))
+        assertTrue(AnswerGrader.isObjectiveType("multiple"))
         assertTrue(AnswerGrader.isObjectiveType("judge"))
         assertFalse(AnswerGrader.isObjectiveType("short"))
         assertFalse(AnswerGrader.isObjectiveType("case"))
         assertFalse(AnswerGrader.isObjectiveType("unknown"))
+    }
+
+    @Test
+    fun multipleChoice_isGradedIgnoringOrderCaseAndSeparators() {
+        val multiple = question("multiple", "ABD")
+        assertTrue(AnswerGrader.gradeObjective(multiple, "ABD"))
+        assertTrue(AnswerGrader.gradeObjective(multiple, "d, b a"))
+        assertTrue(AnswerGrader.gradeObjective(multiple, "abD"))
+        assertFalse(AnswerGrader.gradeObjective(multiple, "AB"))
+        assertFalse(AnswerGrader.gradeObjective(multiple, "ABCD"))
+        assertFalse(AnswerGrader.gradeObjective(multiple, ""))
+    }
+
+    @Test
+    fun multipleChoice_toggleIsReversibleAndNormalized() {
+        assertEquals("A", AnswerGrader.toggleMultipleAnswer("", "A"))
+        assertEquals("AB", AnswerGrader.toggleMultipleAnswer("A", "b"))
+        assertEquals("A", AnswerGrader.toggleMultipleAnswer("AB", "B"))
+        assertEquals("B", AnswerGrader.toggleMultipleAnswer("B,A", "A"))
+        assertEquals("AC", AnswerGrader.normalizeMultipleAnswer("c; a, A"))
     }
 
     @Test

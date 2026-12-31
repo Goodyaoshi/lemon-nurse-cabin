@@ -140,7 +140,7 @@ fun ExamSetupScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        SectionHeader(title = "标准试卷结构", subtitle = "判断题不进入模拟考试")
+        SectionHeader(title = "标准试卷结构", subtitle = "三科各 50 单选、10 多选、30 判断")
         Spacer(Modifier.height(12.dp))
         CabinCard(contentPadding = PaddingValues(16.dp)) {
             ExamConfig.sections.forEachIndexed { index, section ->
@@ -278,6 +278,7 @@ fun ExamSetupScreen(
                             preview.shortage.forEach { (type, missing) ->
                                 val label = when (type) {
                                     QuestionType.SINGLE -> "单选题"
+                                    QuestionType.MULTIPLE -> "多选题"
                                     QuestionType.JUDGE -> "判断题"
                                     QuestionType.SHORT -> "简答题"
                                     QuestionType.CASE -> "案例分析题"
@@ -360,9 +361,9 @@ fun ExamSetupScreen(
         CabinCard(contentPadding = PaddingValues(17.dp)) {
             listOf(
                 "开考后立即计时，倒计时结束自动交卷。",
-                "单选题自动判分；简答题、案例分析题交卷后对照参考答案自评。",
+                "每科 50 道单选、10 道多选、30 道判断，三科合计 270 题 300 分。",
+                "单选与判断每题 1 分、多选每题 2 分，交卷后系统自动判分。",
                 "未作答题目按 0 分计，并自动收进错题本。",
-                "主观题自评只有“我答对了 / 我答错了”两档，答对得满分，答错得 0 分。",
                 "中途退出会放弃本次考试，不影响已保存的普通刷题与错题重练断点。"
             ).forEachIndexed { index, line ->
                 Row(

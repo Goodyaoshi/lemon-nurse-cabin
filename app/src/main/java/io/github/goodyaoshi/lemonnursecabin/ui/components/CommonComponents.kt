@@ -199,6 +199,7 @@ fun typeBadgeColors(typeCode: String?): Pair<Color, Color> {
     val extra = CabinTheme.colors
     return when (QuestionType.fromCode(typeCode.orEmpty())) {
         QuestionType.SINGLE -> extra.infoSoft to extra.info
+        QuestionType.MULTIPLE -> extra.amberSoft to extra.amber
         QuestionType.JUDGE -> extra.lemonSoft to extra.onLemonSoft
         QuestionType.SHORT -> extra.successSoft to extra.success
         QuestionType.CASE -> extra.amberSoft to extra.amber

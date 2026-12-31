@@ -25,31 +25,32 @@ class QuestionBankContractTest {
     }
 
     @Test
-    fun sampleBank_has3000ValidQuestionsCoveringAllSubjectsAndTypes() {
+    fun sampleBank_has3600ValidQuestionsCoveringAllSubjectsAndTypes() {
         val dtos = loadDtos()
 
         val errors = QuestionBankValidator.validate(dtos)
         assertTrue("题库校验应全部通过，但发现：$errors", errors.isEmpty())
 
-        assertEquals(3000, dtos.size)
-        assertEquals(3000, dtos.map { it.id }.toSet().size)
+        assertEquals(3600, dtos.size)
+        assertEquals(3600, dtos.map { it.id }.toSet().size)
 
         val subjects = dtos.map { it.subject }.toSet()
         assertEquals(Subject.entries.map { it.label }.toSet(), subjects)
         assertEquals(
             Subject.entries.associateWith { subject -> dtos.count { it.subject == subject.label } },
             mapOf(
-                Subject.INTERNAL to 900,
-                Subject.SURGERY to 900,
-                Subject.FUNDAMENTALS to 1200
+                Subject.INTERNAL to 1080,
+                Subject.SURGERY to 1080,
+                Subject.FUNDAMENTALS to 1440
             )
         )
 
         val typeCounts = dtos.groupingBy { it.type }.eachCount()
         assertEquals(1288, typeCounts[QuestionType.SINGLE.code])
+        assertEquals(607, typeCounts[QuestionType.MULTIPLE.code])
         assertEquals(1705, typeCounts[QuestionType.JUDGE.code])
-        assertEquals(3, typeCounts[QuestionType.SHORT.code])
-        assertEquals(4, typeCounts[QuestionType.CASE.code])
+        assertEquals(null, typeCounts[QuestionType.SHORT.code])
+        assertEquals(null, typeCounts[QuestionType.CASE.code])
         assertEquals(62, dtos.map { it.subject to it.chapter }.toSet().size)
         assertTrue("题库不应再有 needs_review 标记", dtos.none { it.needsReview })
     }
@@ -58,11 +59,24 @@ class QuestionBankContractTest {
     fun objectiveQuestions_haveAutoGradableAnswers() {
         val dtos = loadDtos()
         val singles = dtos.filter { it.type == QuestionType.SINGLE.code }
+        val multiples = dtos.filter { it.type == QuestionType.MULTIPLE.code }
         val judges = dtos.filter { it.type == QuestionType.JUDGE.code }
 
         singles.forEach { question ->
             assertEquals("单选题 ${question.id} 应有 4 个选项", 4, question.options.size)
             assertTrue("单选题 ${question.id} 答案应为 A-D", question.answer in setOf("A", "B", "C", "D"))
+        }
+        multiples.forEach { question ->
+            assertEquals("多选题 ${question.id} 应有 4 个选项", 4, question.options.size)
+            val answer = question.answer
+            val normalized = ('A'..'D').filter { letter -> letter in answer }.joinToString("")
+            assertTrue(
+                "多选题 ${question.id} 答案应为 2～4 个不重复且按字母序排列的大写字母",
+                answer.length in 2..4 &&
+                    answer.all { letter -> letter in 'A'..'D' } &&
+                    normalized.length == answer.length &&
+                    answer == normalized
+            )
         }
         judges.forEach { question ->
             assertTrue("判断题 ${question.id} 答案应为 正确/错误", question.answer in setOf("正确", "错误"))
@@ -70,15 +84,11 @@ class QuestionBankContractTest {
     }
 
     @Test
-    fun subjectiveQuestions_haveReferenceAnswerAndScoringPoints() {
+    fun bank_hasNoSubjectiveQuestions() {
         val dtos = loadDtos()
-            .filter { it.type == QuestionType.SHORT.code || it.type == QuestionType.CASE.code }
-
-        assertEquals(7, dtos.size)
-        dtos.forEach { question ->
-            assertTrue("主观题 ${question.id} 应有参考答案", question.answer.isNotBlank())
-            assertTrue("主观题 ${question.id} 应有评分要点", question.scoringPoints.isNotEmpty())
-        }
+        assertTrue(
+            "正式考试题型仅含单选、多选、判断，题库不应再有简答题或案例分析题",
+            dtos.none { it.type == QuestionType.SHORT.code || it.type == QuestionType.CASE.code }
+        )
     }
-
 }

@@ -12,16 +12,16 @@ data class ExamSection(
     val pointsEach: Int
 )
 
-/** 标准模拟考试蓝图：单选 75×2、简答 9×10、案例 3×20，满分 300，时长 150 分钟，合格线 210。 */
+/** 标准模拟考试蓝图：每科单选 50×1、多选 10×2、判断 30×1，三科合计 270 题 300 分，时长 150 分钟，合格线 210。 */
 object ExamConfig {
     const val DURATION_MINUTES = 150
     const val PASS_SCORE = 210
     const val PASS_PERCENT = 70
 
     val sections: List<ExamSection> = listOf(
-        ExamSection(QuestionType.SINGLE, questionCount = 75, pointsEach = 2),
-        ExamSection(QuestionType.SHORT, questionCount = 9, pointsEach = 10),
-        ExamSection(QuestionType.CASE, questionCount = 3, pointsEach = 20)
+        ExamSection(QuestionType.SINGLE, questionCount = 150, pointsEach = 1),
+        ExamSection(QuestionType.MULTIPLE, questionCount = 30, pointsEach = 2),
+        ExamSection(QuestionType.JUDGE, questionCount = 90, pointsEach = 1)
     )
 
     val totalQuestions: Int get() = sections.sumOf { it.questionCount }
@@ -192,8 +192,8 @@ fun previewExam(questions: List<QuestionEntity>): ExamPreview {
 }
 
 /**
- * 标准组卷：按 单选→简答→案例 顺序，每题型内部按科目轮转、章节轮转优先抽题，
- * 题目不足时按可用题量降级；同一题不重复，且不抽取判断题。
+ * 标准组卷：按 单选→多选→判断 顺序，每题型内部按科目轮转（三科均分，对应每科 50 / 10 / 30 题）、
+ * 章节轮转优先抽题，题目不足时按可用题量降级；同一题不重复。
  */
 fun assembleExam(
     questions: List<QuestionEntity>,
@@ -276,7 +276,7 @@ fun gradeExam(
         val question = examQuestion.question
         val userAnswer = answers[question.id].orEmpty().trim()
         when (QuestionType.fromCode(question.type)) {
-            QuestionType.SINGLE, QuestionType.JUDGE -> {
+            QuestionType.SINGLE, QuestionType.MULTIPLE, QuestionType.JUDGE -> {
                 if (userAnswer.isBlank()) {
                     ExamItemResult(
                         examQuestion = examQuestion,

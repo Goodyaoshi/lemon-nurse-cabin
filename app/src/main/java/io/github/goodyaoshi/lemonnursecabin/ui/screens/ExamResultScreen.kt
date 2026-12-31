@@ -476,12 +476,21 @@ private fun ExamReviewCard(
         }
 
         Spacer(Modifier.height(12.dp))
-        if (type == QuestionType.SINGLE) {
+        if (type == QuestionType.SINGLE || type == QuestionType.MULTIPLE) {
+            val multiple = type == QuestionType.MULTIPLE
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.options.forEachIndexed { index, option ->
                     val letter = optionLetter(index)
-                    val isCorrectAnswer = letter.equals(question.answer.trim(), ignoreCase = true)
-                    val isUserAnswer = letter.equals(item.userAnswer.trim(), ignoreCase = true)
+                    val isCorrectAnswer = if (multiple) {
+                        question.answer.uppercase().contains(letter)
+                    } else {
+                        letter.equals(question.answer.trim(), ignoreCase = true)
+                    }
+                    val isUserAnswer = if (multiple) {
+                        item.userAnswer.uppercase().contains(letter)
+                    } else {
+                        letter.equals(item.userAnswer.trim(), ignoreCase = true)
+                    }
                     OptionCard(
                         letter = letter,
                         text = stripOptionPrefix(option, index),

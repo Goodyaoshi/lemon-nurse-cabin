@@ -239,7 +239,7 @@ fun WrongBookScreen(
                     icon = Icons.Rounded.TaskAlt,
                     title = if (wrongItems.isEmpty()) "当前没有错题" else "这个科目当前没有错题",
                     description = if (wrongItems.isEmpty()) {
-                        "做错的题和自评“答错了”的题会自动收进这里。现在没有错题，继续保持好状态！"
+                        "答错的题会自动收进这里。现在没有错题，继续保持好状态！"
                     } else {
                         "当前筛选范围内没有错题，可以切换其他科目，或查看全部错题。"
                     },
@@ -444,11 +444,16 @@ private fun WrongQuestionDetailDialog(
                 Spacer(Modifier.height(14.dp))
 
                 when (QuestionType.fromCode(question.type)) {
-                    QuestionType.SINGLE -> {
+                    QuestionType.SINGLE, QuestionType.MULTIPLE -> {
+                        val multiple = QuestionType.fromCode(question.type) == QuestionType.MULTIPLE
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             question.options.forEachIndexed { index, option ->
                                 val letter = optionLetter(index)
-                                val isAnswer = letter.equals(question.answer.trim(), ignoreCase = true)
+                                val isAnswer = if (multiple) {
+                                    question.answer.uppercase().contains(letter)
+                                } else {
+                                    letter.equals(question.answer.trim(), ignoreCase = true)
+                                }
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),

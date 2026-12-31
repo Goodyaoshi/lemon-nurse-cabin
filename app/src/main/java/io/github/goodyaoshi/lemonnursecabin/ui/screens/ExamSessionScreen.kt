@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
+import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
 import io.github.goodyaoshi.lemonnursecabin.ui.ExamUiState
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinProgressBar
@@ -303,6 +304,36 @@ fun ExamSessionScreen(
                     }
                 }
 
+                QuestionType.MULTIPLE -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        current.question.options.forEachIndexed { index, option ->
+                            val letter = optionLetter(index)
+                            val selected = state.currentAnswer.uppercase().contains(letter)
+                            OptionCard(
+                                letter = letter,
+                                text = stripOptionPrefix(option, index),
+                                state = if (selected) {
+                                    ChoiceVisualState.SELECTED
+                                } else {
+                                    ChoiceVisualState.DEFAULT
+                                },
+                                onClick = {
+                                    onSelectAnswer(
+                                        current.question.id,
+                                        AnswerGrader.toggleMultipleAnswer(state.currentAnswer, letter)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "多选题：至少选择 2 项，全部选对才得分",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
                 QuestionType.JUDGE -> {
                     val answer = state.currentAnswer.trim()
                     Row(
@@ -344,7 +375,7 @@ fun ExamSessionScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "交卷后可对照参考答案与评分要点自评。",
+                        text = "交卷后系统自动判分并生成成绩。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

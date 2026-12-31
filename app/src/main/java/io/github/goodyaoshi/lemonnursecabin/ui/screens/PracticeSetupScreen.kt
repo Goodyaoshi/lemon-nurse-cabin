@@ -80,6 +80,10 @@ fun PracticeSetupScreen(
                 (typeFilter == ALL_FILTER || question.type == typeFilter)
         }
     }
+    // 只展示当前题库里真实存在的题型，避免出现无题可练的筛选项。
+    val availableTypes = remember(questions) {
+        QuestionType.entries.filter { type -> questions.any { it.type == type.code } }
+    }
     val filterSummary = buildList {
         add(if (subjectFilter == ALL_FILTER) "全部科目" else subjectFilter)
         add(if (typeFilter == ALL_FILTER) "全部题型" else QuestionType.fromCode(typeFilter)?.label ?: "全部题型")
@@ -138,7 +142,7 @@ fun PracticeSetupScreen(
                 selected = typeFilter == ALL_FILTER,
                 onClick = { typeFilter = ALL_FILTER }
             )
-            QuestionType.entries.forEach { type ->
+            availableTypes.forEach { type ->
                 SelectableChip(
                     text = type.shortLabel,
                     selected = typeFilter == type.code,
