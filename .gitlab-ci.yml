@@ -10,8 +10,7 @@ image: ghcr.io/cirruslabs/android-sdk:35
 variables:
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle-home"
   GRADLE_OPTS: "-Dorg.gradle.daemon=false"
-  ANDROID_HOME: "/opt/android-sdk"
-  ANDROID_SDK_ROOT: "/opt/android-sdk"
+  # 镜像已内置 ANDROID_HOME=/opt/android-sdk-linux 与 JDK 21，不要覆盖。
 
 default:
   interruptible: true
