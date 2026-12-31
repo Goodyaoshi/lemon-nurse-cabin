@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ 主题图标：单色圆盘 + 镂空护理十字，系统按壁纸取色 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="56"
-        android:rotation="-18">
-        <path
-            android:fillColor="#FFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M26,56 C26,39 40,30 56,30 C73,30 87,41 87,57 C87,74 73,83 56,83 C40,83 26,72 26,56 Z M51,45 H59 V52 H66 V60 H59 V67 H51 V60 H44 V52 H51 Z" />
-    </group>
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M58,31 C63,19 75,14 86,18 C82,29 71,35 58,31 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M54,23 C71.12,23 85,36.88 85,54 C85,71.12 71.12,85 54,85 C36.88,85 23,71.12 23,54 C23,36.88 36.88,23 54,23 Z
+            M50.5,38 H57.5 Q60,38 60,40.5 V48 H67.5 Q70,48 70,50.5 V57.5 Q70,60 67.5,60 H60 V67.5 Q60,70 57.5,70 H50.5 Q48,70 48,67.5 V60 H40.5 Q38,60 38,57.5 V50.5 Q38,48 40.5,48 H48 V40.5 Q48,38 50.5,38 Z" />
 </vector>

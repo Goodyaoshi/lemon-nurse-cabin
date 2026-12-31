@@ -25,30 +25,30 @@ class QuestionBankContractTest {
     }
 
     @Test
-    fun sampleBank_has3600ValidQuestionsCoveringAllSubjectsAndTypes() {
+    fun sampleBank_has4200ValidQuestionsCoveringAllSubjectsAndTypes() {
         val dtos = loadDtos()
 
         val errors = QuestionBankValidator.validate(dtos)
         assertTrue("题库校验应全部通过，但发现：$errors", errors.isEmpty())
 
-        assertEquals(3600, dtos.size)
-        assertEquals(3600, dtos.map { it.id }.toSet().size)
+        assertEquals(4200, dtos.size)
+        assertEquals(4200, dtos.map { it.id }.toSet().size)
 
         val subjects = dtos.map { it.subject }.toSet()
         assertEquals(Subject.entries.map { it.label }.toSet(), subjects)
         assertEquals(
             Subject.entries.associateWith { subject -> dtos.count { it.subject == subject.label } },
             mapOf(
-                Subject.INTERNAL to 1080,
-                Subject.SURGERY to 1080,
-                Subject.FUNDAMENTALS to 1440
+                Subject.INTERNAL to 1260,
+                Subject.SURGERY to 1260,
+                Subject.FUNDAMENTALS to 1680
             )
         )
 
         val typeCounts = dtos.groupingBy { it.type }.eachCount()
-        assertEquals(1288, typeCounts[QuestionType.SINGLE.code])
-        assertEquals(607, typeCounts[QuestionType.MULTIPLE.code])
-        assertEquals(1705, typeCounts[QuestionType.JUDGE.code])
+        assertEquals(1669, typeCounts[QuestionType.SINGLE.code])
+        assertEquals(666, typeCounts[QuestionType.MULTIPLE.code])
+        assertEquals(1865, typeCounts[QuestionType.JUDGE.code])
         assertEquals(null, typeCounts[QuestionType.SHORT.code])
         assertEquals(null, typeCounts[QuestionType.CASE.code])
         assertEquals(62, dtos.map { it.subject to it.chapter }.toSet().size)
