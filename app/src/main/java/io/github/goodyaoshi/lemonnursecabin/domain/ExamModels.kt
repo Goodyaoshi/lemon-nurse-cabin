@@ -237,19 +237,18 @@ private fun selectBalancedQuestions(
     val subjectKeys = knownSubjects.filter { it in bySubject } +
         bySubject.keys.filter { it !in knownSubjects }.sorted()
 
-    // 每个科目内部：先按章节分组，章节内随机，再章节轮转交错，保证章节尽量覆盖。
+    // 每个科目内部做两级轮转：章节内先按知识点轮转，再按章节轮转。
+    // 同一知识点的题不会连续被抽中，一套卷能覆盖尽可能多的独立考点。
     val subjectQueues = subjectKeys.associateWith { subject ->
         val byChapter = bySubject.getValue(subject).groupBy { it.chapter }
-        val chapterQueues = byChapter.values
-            .map { chapterQuestions -> chapterQuestions.shuffled(random).toMutableList() }
-            .sortedBy { it.size } // 小题量章节先抽，尽量扩大覆盖
-        val interleaved = mutableListOf<QuestionEntity>()
-        while (chapterQueues.any { it.isNotEmpty() }) {
-            chapterQueues.forEach { queue ->
-                if (queue.isNotEmpty()) interleaved.add(queue.removeAt(0))
-            }
+        val chapterQueues = byChapter.values.map { chapterQuestions ->
+            val knowledgeQueues = chapterQuestions
+                .groupBy { it.knowledgePoint }
+                .values
+                .map { it.shuffled(random).toMutableList() }
+            interleaveQueues(knowledgeQueues)
         }
-        interleaved.toMutableList()
+        interleaveQueues(chapterQueues)
     }
 
     // 科目之间轮转，保证三个科目尽量均衡。
@@ -262,6 +261,21 @@ private fun selectBalancedQuestions(
         }
     }
     return selected
+}
+
+/**
+ * 多队列交错：小题量组先抽，随后各队列轮流取一题，直到全部取完。
+ * 用于保证抽题时优先覆盖不同的章节与知识点，而非集中在一个组内。
+ */
+private fun interleaveQueues(queues: List<MutableList<QuestionEntity>>): MutableList<QuestionEntity> {
+    val ordered = queues.sortedBy { it.size }
+    val result = mutableListOf<QuestionEntity>()
+    while (ordered.any { it.isNotEmpty() }) {
+        ordered.forEach { queue ->
+            if (queue.isNotEmpty()) result.add(queue.removeAt(0))
+        }
+    }
+    return result
 }
 
 /** 交卷判分：客观题自动判分，主观题有答案待自评，未作答记为 UNANSWERED。 */

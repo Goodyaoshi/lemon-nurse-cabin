@@ -138,7 +138,7 @@ class ExamTest {
         val sample = loadSampleQuestions()
         val paper = assembleExam(sample, Random(2026))
 
-        // 当前内置题库：单选 1288、多选 607、判断 1705，三类题量均充足，模考满配。
+        // 当前内置题库：单选 1943、多选 696、判断 1961，三类题量均充足，模考满配。
         assertEquals(270, paper.totalQuestions)
         assertEquals(300, paper.totalScore)
         assertEquals(210, paper.passScore)
@@ -157,6 +157,36 @@ class ExamTest {
         assertFalse(preview.shortened)
         assertTrue(preview.canStart)
         assertEquals(paper.shortage, preview.shortage)
+    }
+
+    @Test
+    fun assembleExam_interleavesKnowledgePoints_beforeRepeatingTheSameOne() {
+        val subjects = Subject.entries
+        // 200 道单选题：100 道集中在同一考点，另 100 道分属 100 个独立考点。
+        // 只抽 150 道时应优先覆盖独立考点，而不是反复抽同一考点。
+        val singles = (0 until 200).map { index ->
+            question(
+                id = "kp-single-$index",
+                type = QuestionType.SINGLE,
+                subject = subjects[index % subjects.size].label,
+                chapter = "章节${index % 4}",
+                answer = "B"
+            ).copy(knowledgePoint = if (index < 100) "密集考点" else "独立考点-$index")
+        }
+        val multiples = (0 until 30).map { index ->
+            question(id = "kp-multiple-$index", type = QuestionType.MULTIPLE,
+                subject = subjects[index % subjects.size].label, answer = "AB")
+        }
+        val judges = (0 until 90).map { index ->
+            question(id = "kp-judge-$index", type = QuestionType.JUDGE,
+                subject = subjects[index % subjects.size].label, answer = "正确")
+        }
+        val paper = assembleExam(singles + multiples + judges, Random(7))
+        val distinctPoints = paper.questions
+            .filter { it.question.type == QuestionType.SINGLE.code }
+            .map { it.question.knowledgePoint }
+            .toSet().size
+        assertTrue("单选应覆盖尽可能多的独立考点，实际 $distinctPoints", distinctPoints >= 90)
     }
 
     @Test
