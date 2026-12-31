@@ -46,11 +46,12 @@ class QuestionBankContractTest {
         )
 
         val typeCounts = dtos.groupingBy { it.type }.eachCount()
-        assertEquals(1207, typeCounts[QuestionType.SINGLE.code])
-        assertEquals(1786, typeCounts[QuestionType.JUDGE.code])
+        assertEquals(1288, typeCounts[QuestionType.SINGLE.code])
+        assertEquals(1705, typeCounts[QuestionType.JUDGE.code])
         assertEquals(3, typeCounts[QuestionType.SHORT.code])
         assertEquals(4, typeCounts[QuestionType.CASE.code])
-        assertEquals(40, dtos.map { it.subject to it.chapter }.toSet().size)
+        assertEquals(62, dtos.map { it.subject to it.chapter }.toSet().size)
+        assertTrue("题库不应再有 needs_review 标记", dtos.none { it.needsReview })
     }
 
     @Test

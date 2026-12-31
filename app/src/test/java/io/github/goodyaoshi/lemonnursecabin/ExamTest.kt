@@ -151,7 +151,7 @@ class ExamTest {
         val sample = loadSampleQuestions()
         val paper = assembleExam(sample, Random(2026))
 
-        // 当前内置题库：单选 1207、简答 3、案例 4（判断题不参与组卷）。
+        // 当前内置题库：单选 1288、简答 3、案例 4（判断题不参与组卷）。
         // 单选题量足够；简答缺 6；案例够用不形成缺口 → 共 81 题、满分 240、合格线 168。
         assertEquals(81, paper.totalQuestions)
         assertEquals(240, paper.totalScore)

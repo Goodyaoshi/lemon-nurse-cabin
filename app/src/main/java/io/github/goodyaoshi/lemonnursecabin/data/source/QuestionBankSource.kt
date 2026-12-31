@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 
 object QuestionBankConfig {
     const val ASSET_FILE = "questions.json"
-    const val VERSION = "1.6.0"
+    const val VERSION = "1.7.0"
 }
 
 class QuestionBankException(message: String) : Exception(message)
