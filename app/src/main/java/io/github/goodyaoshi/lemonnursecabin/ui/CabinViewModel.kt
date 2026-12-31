@@ -1,0 +1,582 @@
+package io.github.goodyaoshi.lemonnursecabin.ui
+
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import io.github.goodyaoshi.lemonnursecabin.data.local.QuestionEntity
+import io.github.goodyaoshi.lemonnursecabin.data.local.SubjectWrongCount
+import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
+import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
+import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
+import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
+import io.github.goodyaoshi.lemonnursecabin.data.repository.CabinRepository
+import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
+import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
+import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
+import io.github.goodyaoshi.lemonnursecabin.domain.ExamItemResult
+import io.github.goodyaoshi.lemonnursecabin.domain.applySelfAssessment
+import io.github.goodyaoshi.lemonnursecabin.domain.assembleExam
+import io.github.goodyaoshi.lemonnursecabin.domain.finalizePendingAsWrong
+import io.github.goodyaoshi.lemonnursecabin.domain.gradeExam
+import io.github.goodyaoshi.lemonnursecabin.domain.planExamAnswerWrites
+import io.github.goodyaoshi.lemonnursecabin.domain.previewExam
+import io.github.goodyaoshi.lemonnursecabin.domain.remainingSeconds
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** 第二阶段 ViewModel：负责题库初始化、首页统计、刷题会话与继续刷题断点。 */
+class CabinViewModel(
+    private val repository: CabinRepository
+) : ViewModel() {
+
+    private val _startupState = MutableStateFlow<StartupState>(StartupState.Loading)
+    val startupState: StateFlow<StartupState> = _startupState.asStateFlow()
+
+    val questions: StateFlow<List<QuestionEntity>> = repository.questions.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList()
+    )
+
+    val homeStats: StateFlow<HomeStats> = repository.homeStats.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = HomeStats()
+    )
+
+    val wrongItems: StateFlow<List<WrongQuestionItem>> = repository.wrongItems.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList()
+    )
+
+    val wrongSubjectCounts: StateFlow<List<SubjectWrongCount>> = repository.wrongSubjectCounts.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList()
+    )
+
+    val savedSession: StateFlow<SavedPracticeSession?> = repository.savedSession
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 64)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private val _practiceState = MutableStateFlow(PracticeUiState())
+    val practiceState: StateFlow<PracticeUiState> = _practiceState.asStateFlow()
+
+    /** 错题重练答对后待用户确认是否移出错题本的题目 ID。 */
+    private val _pendingMasteredQuestionId = MutableStateFlow<String?>(null)
+    val pendingMasteredQuestionId: StateFlow<String?> = _pendingMasteredQuestionId.asStateFlow()
+
+    private val _examState = MutableStateFlow(ExamUiState())
+    val examState: StateFlow<ExamUiState> = _examState.asStateFlow()
+
+    private var initJob: Job? = null
+    private var examTimerJob: Job? = null
+    private val recordedExamQuestionIds = mutableSetOf<String>()
+
+    init {
+        initializeQuestionBank()
+        viewModelScope.launch {
+            questions.collect { list ->
+                _examState.update { state -> state.copy(preview = previewExam(list)) }
+            }
+        }
+    }
+
+    fun retryInitialize() {
+        if (_startupState.value is StartupState.Loading) return
+        initializeQuestionBank()
+    }
+
+    private fun initializeQuestionBank() {
+        if (initJob?.isActive == true) return
+        _startupState.value = StartupState.Loading
+        initJob = viewModelScope.launch {
+            runCatching { repository.ensureQuestionBankReady() }
+                .onSuccess { _startupState.value = StartupState.Ready }
+                .onFailure { error ->
+                    _startupState.value = StartupState.Error(
+                        error.message ?: "题库加载失败，请检查题库文件后重试"
+                    )
+                }
+        }
+    }
+
+    private fun postMessage(message: String) {
+        _messages.tryEmit(message)
+    }
+
+    // ------------------------------ 刷题会话 ------------------------------
+
+    fun startPractice(subjectFilter: String, typeFilter: String, mode: PracticeMode): Boolean {
+        val pool = questions.value.filter { question ->
+            (subjectFilter == ALL_FILTER || question.subject == subjectFilter) &&
+                (typeFilter == ALL_FILTER || question.type == typeFilter)
+        }
+        if (pool.isEmpty()) {
+            postMessage("当前筛选条件下暂时没有题目，换个组合试试")
+            return false
+        }
+        return launchPractice(pool, subjectFilter, typeFilter, mode)
+    }
+
+    /** 错题重练：只取当前筛选范围内的错题，以 WRONG_RETRY 模式进入答题页。 */
+    fun startWrongRetry(subjectFilter: String): Boolean {
+        val pool = wrongItems.value
+            .filter { subjectFilter == ALL_FILTER || it.question.subject == subjectFilter }
+            .map { it.question }
+        if (pool.isEmpty()) {
+            postMessage("当前筛选范围内没有错题")
+            return false
+        }
+        return launchPractice(
+            pool = pool,
+            subjectFilter = subjectFilter,
+            typeFilter = ALL_FILTER,
+            mode = PracticeMode.WRONG_RETRY
+        )
+    }
+
+    fun markMastered(questionId: String) {
+        viewModelScope.launch {
+            runCatching { repository.markMastered(questionId) }
+                .onSuccess { postMessage("已移出错题本，这道题你掌握啦") }
+                .onFailure { postMessage("操作失败：${it.message ?: "未知错误"}") }
+        }
+    }
+
+    fun confirmRemoveMastered() {
+        val questionId = _pendingMasteredQuestionId.value ?: return
+        _pendingMasteredQuestionId.value = null
+        markMastered(questionId)
+    }
+
+    fun dismissMasteredPrompt() {
+        _pendingMasteredQuestionId.value = null
+    }
+
+    private fun launchPractice(
+        pool: List<QuestionEntity>,
+        subjectFilter: String,
+        typeFilter: String,
+        mode: PracticeMode
+    ): Boolean {
+        _pendingMasteredQuestionId.value = null
+        val ordered = if (mode == PracticeMode.RANDOM) pool.shuffled() else pool
+        val state = PracticeUiState(
+            questions = ordered,
+            currentIndex = 0,
+            responses = emptyMap(),
+            subjectFilter = subjectFilter,
+            typeFilter = typeFilter,
+            mode = mode,
+            completed = false
+        )
+        _practiceState.value = state
+        persistPracticeSession(state)
+        return true
+    }
+
+    /** 恢复上次练习；若内存中仍是同一轮练习，则保留已作答状态与历史题目的反馈。 */
+    fun resumePractice(): Boolean {
+        _pendingMasteredQuestionId.value = null
+        val saved = savedSession.value ?: return false
+        val byId = questions.value.associateBy { it.id }
+        val restored = saved.questionIds.mapNotNull { byId[it] }
+        if (restored.isEmpty()) {
+            repository.clearPracticeSession()
+            postMessage("上次练习的题目已不存在，请重新选择")
+            return false
+        }
+
+        val safeIndex = saved.currentIndex.coerceIn(0, restored.lastIndex)
+        val existing = _practiceState.value
+        val sameSession = existing.questions.map { it.id } == restored.map { it.id } &&
+            existing.mode == saved.mode &&
+            existing.subjectFilter == saved.subjectFilter &&
+            existing.typeFilter == saved.typeFilter &&
+            !existing.completed
+
+        _practiceState.value = if (sameSession) {
+            existing.copy(currentIndex = safeIndex)
+        } else {
+            PracticeUiState(
+                questions = restored,
+                currentIndex = safeIndex,
+                responses = emptyMap(),
+                subjectFilter = saved.subjectFilter,
+                typeFilter = saved.typeFilter,
+                mode = saved.mode,
+                completed = false
+            )
+        }
+        return true
+    }
+
+    private fun persistPracticeSession(state: PracticeUiState = _practiceState.value) {
+        if (state.questions.isEmpty()) return
+        repository.savePracticeSession(
+            SavedPracticeSession(
+                questionIds = state.questions.map { it.id },
+                currentIndex = state.currentIndex.coerceIn(0, state.questions.lastIndex),
+                subjectFilter = state.subjectFilter,
+                typeFilter = state.typeFilter,
+                mode = state.mode
+            )
+        )
+    }
+
+    /** 单选题 / 判断题作答：选项分别为 A-D 或“正确/错误”，作答后立即判分。 */
+    fun submitPracticeObjective(userAnswer: String) {
+        val state = _practiceState.value
+        val question = state.currentQuestion ?: return
+        if (question.id in state.responses) return
+        if (!AnswerGrader.isObjectiveType(question.type)) return
+        val isCorrect = AnswerGrader.gradeObjective(question, userAnswer)
+        savePracticeResponse(question, userAnswer, isCorrect, selfAssessed = false)
+    }
+
+    /** 简答题 / 案例分析题：用户对照参考答案与评分要点后自评。 */
+    fun selfAssessPractice(correct: Boolean) {
+        val state = _practiceState.value
+        val question = state.currentQuestion ?: return
+        if (question.id in state.responses) return
+        if (AnswerGrader.isObjectiveType(question.type)) return
+        val userAnswer = if (correct) "自评：答对" else "自评：答错"
+        savePracticeResponse(question, userAnswer, correct, selfAssessed = true)
+    }
+
+    private fun savePracticeResponse(
+        question: QuestionEntity,
+        userAnswer: String,
+        isCorrect: Boolean,
+        selfAssessed: Boolean
+    ) {
+        val state = _practiceState.value
+        _practiceState.value = state.copy(
+            responses = state.responses + (
+                question.id to PracticeResponse(
+                    userAnswer = userAnswer,
+                    isCorrect = isCorrect,
+                    selfAssessed = selfAssessed
+                )
+                )
+        )
+        if (isCorrect &&
+            state.mode == PracticeMode.WRONG_RETRY &&
+            wrongItems.value.any { it.question.id == question.id }
+        ) {
+            _pendingMasteredQuestionId.value = question.id
+        }
+        viewModelScope.launch {
+            runCatching { repository.recordAnswer(question, userAnswer, isCorrect) }
+                .onFailure { postMessage("保存作答记录失败：${it.message ?: "未知错误"}") }
+        }
+    }
+
+    fun practiceNext() {
+        val state = _practiceState.value
+        if (state.currentQuestion == null || !state.currentAnswered) return
+        if (state.isLastQuestion) {
+            repository.clearPracticeSession()
+            _practiceState.value = state.copy(completed = true)
+        } else {
+            val next = state.copy(currentIndex = state.currentIndex + 1)
+            _practiceState.value = next
+            persistPracticeSession(next)
+        }
+    }
+
+    fun practicePrevious() {
+        val state = _practiceState.value
+        if (state.currentIndex <= 0) return
+        val previous = state.copy(currentIndex = state.currentIndex - 1)
+        _practiceState.value = previous
+        persistPracticeSession(previous)
+    }
+
+    fun practiceAgain() {
+        val state = _practiceState.value
+        when (state.mode) {
+            PracticeMode.WRONG_RETRY -> startWrongRetry(state.subjectFilter)
+            PracticeMode.SEQUENTIAL, PracticeMode.RANDOM ->
+                startPractice(state.subjectFilter, state.typeFilter, state.mode)
+        }
+    }
+
+    // ------------------------------ 模拟考试 ------------------------------
+
+    fun startExam(): Boolean {
+        val current = _examState.value
+        if (current.isActive && current.result == null && current.paper != null) return true
+        if (!current.preview.canStart) {
+            postMessage("题库暂无可用题目，无法开始模拟考试")
+            return false
+        }
+        val paper = assembleExam(questions.value)
+        if (paper.questions.isEmpty()) {
+            postMessage("题库暂无可用题目，无法开始模拟考试")
+            return false
+        }
+        recordedExamQuestionIds.clear()
+        examTimerJob?.cancel()
+        val durationSeconds = ExamConfig.DURATION_MINUTES * 60L
+        val nowElapsed = SystemClock.elapsedRealtime()
+        _examState.update { state ->
+            state.copy(
+                paper = paper,
+                currentIndex = 0,
+                answers = emptyMap(),
+                remainingSeconds = durationSeconds,
+                startedAtMillis = System.currentTimeMillis(),
+                deadlineElapsedMillis = nowElapsed + durationSeconds * 1000L,
+                isActive = true,
+                result = null,
+                showSubmitConfirm = false,
+                showExitConfirm = false,
+                showLeaveConfirm = false,
+                showWrongOnly = true
+            )
+        }
+        startExamTimer()
+        return true
+    }
+
+    private fun startExamTimer() {
+        examTimerJob?.cancel()
+        examTimerJob = viewModelScope.launch {
+            while (isActive) {
+                val state = _examState.value
+                if (!state.isActive || state.result != null || state.paper == null) break
+                val remaining = remainingSeconds(
+                    deadlineMillis = state.deadlineElapsedMillis,
+                    nowMillis = SystemClock.elapsedRealtime()
+                )
+                _examState.update { it.copy(remainingSeconds = remaining) }
+                if (remaining <= 0L) {
+                    submitExamInternal(autoSubmitted = true)
+                    break
+                }
+                delay(250L)
+            }
+        }
+    }
+
+    fun selectExamAnswer(questionId: String, answer: String) {
+        _examState.update { state ->
+            if (!state.isActive || state.result != null) {
+                state
+            } else {
+                state.copy(answers = state.answers + (questionId to answer))
+            }
+        }
+    }
+
+    fun goToExamQuestion(index: Int) {
+        _examState.update { state ->
+            if (!state.isActive || state.result != null || state.paper == null) {
+                state
+            } else {
+                val lastIndex = state.paper.questions.lastIndex.coerceAtLeast(0)
+                state.copy(currentIndex = index.coerceIn(0, lastIndex))
+            }
+        }
+    }
+
+    fun nextExamQuestion() {
+        val state = _examState.value
+        if (!state.isActive || state.isLastQuestion) return
+        goToExamQuestion(state.currentIndex + 1)
+    }
+
+    fun previousExamQuestion() {
+        val state = _examState.value
+        if (!state.isActive || state.currentIndex <= 0) return
+        goToExamQuestion(state.currentIndex - 1)
+    }
+
+    fun requestSubmitExam() {
+        _examState.update { state ->
+            if (!state.isActive || state.result != null) state else state.copy(showSubmitConfirm = true)
+        }
+    }
+
+    fun cancelSubmitExam() {
+        _examState.update { it.copy(showSubmitConfirm = false) }
+    }
+
+    fun submitExam(autoSubmitted: Boolean = false) {
+        submitExamInternal(autoSubmitted)
+    }
+
+    private fun submitExamInternal(autoSubmitted: Boolean) {
+        val state = _examState.value
+        val paper = state.paper ?: return
+        if (!state.isActive || state.result != null) return
+        val submittedAt = System.currentTimeMillis()
+        val result = gradeExam(
+            paper = paper,
+            answers = state.answers,
+            startedAtMillis = state.startedAtMillis,
+            submittedAtMillis = submittedAt,
+            autoSubmitted = autoSubmitted
+        )
+        _examState.update {
+            it.copy(
+                isActive = false,
+                remainingSeconds = 0L,
+                result = result,
+                lastResult = result,
+                showSubmitConfirm = false,
+                showExitConfirm = false,
+                showLeaveConfirm = false,
+                showWrongOnly = true
+            )
+        }
+        examTimerJob?.cancel()
+        persistExamWrites(result.items)
+    }
+
+    fun requestExitExam() {
+        _examState.update { state ->
+            if (!state.isActive || state.result != null) state else state.copy(showExitConfirm = true)
+        }
+    }
+
+    fun cancelExitExam() {
+        _examState.update { it.copy(showExitConfirm = false) }
+    }
+
+    /** 退出并放弃本次考试；不触碰 SessionStore 中的普通刷题/错题重练断点。 */
+    fun abandonExam() {
+        examTimerJob?.cancel()
+        recordedExamQuestionIds.clear()
+        _examState.update { state ->
+            state.copy(
+                paper = null,
+                currentIndex = 0,
+                answers = emptyMap(),
+                remainingSeconds = 0L,
+                startedAtMillis = 0L,
+                deadlineElapsedMillis = 0L,
+                isActive = false,
+                result = null,
+                showSubmitConfirm = false,
+                showExitConfirm = false,
+                showLeaveConfirm = false
+            )
+        }
+    }
+
+    fun assessExamSubjective(questionId: String, correct: Boolean) {
+        val state = _examState.value
+        val currentResult = state.result ?: return
+        val updatedResult = applySelfAssessment(currentResult, questionId, correct)
+        if (updatedResult == currentResult) return
+        _examState.update {
+            it.copy(
+                result = updatedResult,
+                lastResult = updatedResult
+            )
+        }
+        val updatedItem = updatedResult.items.firstOrNull { it.question.id == questionId } ?: return
+        persistExamWrites(listOf(updatedItem))
+    }
+
+    fun setExamResultFilter(showWrongOnly: Boolean) {
+        _examState.update { it.copy(showWrongOnly = showWrongOnly) }
+    }
+
+    /** 打开内存中的上次模考成绩；仅当存在上次成绩时成功。 */
+    fun openLastExamResult(): Boolean {
+        val last = _examState.value.lastResult ?: return false
+        _examState.update {
+            it.copy(
+                result = last,
+                showWrongOnly = true,
+                showSubmitConfirm = false,
+                showExitConfirm = false,
+                showLeaveConfirm = false
+            )
+        }
+        return true
+    }
+
+    /** 成绩页点完成：仍有待自评时弹出离开确认并返回 false；否则清理成绩并返回 true。 */
+    fun finishExamResult(): Boolean {
+        val current = _examState.value.result
+        if (current != null && current.pendingCount > 0) {
+            _examState.update { it.copy(showLeaveConfirm = true) }
+            return false
+        }
+        examTimerJob?.cancel()
+        _examState.update {
+            it.copy(
+                result = null,
+                showLeaveConfirm = false,
+                showWrongOnly = true
+            )
+        }
+        return true
+    }
+
+    fun dismissLeaveConfirm() {
+        _examState.update { it.copy(showLeaveConfirm = false) }
+    }
+
+    /** 确认离开成绩页：剩余待自评题目统一按答错处理，并写入错题本一次。 */
+    fun confirmLeaveExamResult() {
+        val current = _examState.value.result
+        if (current != null && current.pendingCount > 0) {
+            val finalized = finalizePendingAsWrong(current)
+            persistExamWrites(finalized.items)
+            _examState.update {
+                it.copy(
+                    result = null,
+                    lastResult = finalized,
+                    showLeaveConfirm = false,
+                    showWrongOnly = true
+                )
+            }
+        } else {
+            _examState.update { it.copy(result = null, showLeaveConfirm = false) }
+        }
+    }
+
+    private fun persistExamWrites(items: List<ExamItemResult>) {
+        val writes = planExamAnswerWrites(items, recordedExamQuestionIds)
+        writes.forEach { write ->
+            recordedExamQuestionIds.add(write.question.id)
+            viewModelScope.launch {
+                runCatching { repository.recordAnswer(write.question, write.userAnswer, write.isCorrect) }
+                    .onFailure { postMessage("保存模拟考试作答失败：${it.message ?: "未知错误"}") }
+            }
+        }
+    }
+
+    class Factory(
+        private val repository: CabinRepository
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(CabinViewModel::class.java)) {
+                return CabinViewModel(repository) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+        }
+    }
+}
