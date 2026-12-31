@@ -25,31 +25,32 @@ class QuestionBankContractTest {
     }
 
     @Test
-    fun sampleBank_has340ValidQuestionsCoveringAllSubjectsAndTypes() {
+    fun sampleBank_has3000ValidQuestionsCoveringAllSubjectsAndTypes() {
         val dtos = loadDtos()
 
         val errors = QuestionBankValidator.validate(dtos)
         assertTrue("题库校验应全部通过，但发现：$errors", errors.isEmpty())
 
-        assertEquals(340, dtos.size)
-        assertEquals(340, dtos.map { it.id }.toSet().size)
+        assertEquals(3000, dtos.size)
+        assertEquals(3000, dtos.map { it.id }.toSet().size)
 
         val subjects = dtos.map { it.subject }.toSet()
         assertEquals(Subject.entries.map { it.label }.toSet(), subjects)
         assertEquals(
             Subject.entries.associateWith { subject -> dtos.count { it.subject == subject.label } },
             mapOf(
-                Subject.INTERNAL to 37,
-                Subject.SURGERY to 37,
-                Subject.FUNDAMENTALS to 266
+                Subject.INTERNAL to 900,
+                Subject.SURGERY to 900,
+                Subject.FUNDAMENTALS to 1200
             )
         )
 
         val typeCounts = dtos.groupingBy { it.type }.eachCount()
-        assertEquals(242, typeCounts[QuestionType.SINGLE.code])
-        assertEquals(93, typeCounts[QuestionType.JUDGE.code])
+        assertEquals(1207, typeCounts[QuestionType.SINGLE.code])
+        assertEquals(1786, typeCounts[QuestionType.JUDGE.code])
         assertEquals(3, typeCounts[QuestionType.SHORT.code])
-        assertEquals(2, typeCounts[QuestionType.CASE.code])
+        assertEquals(4, typeCounts[QuestionType.CASE.code])
+        assertEquals(40, dtos.map { it.subject to it.chapter }.toSet().size)
     }
 
     @Test
@@ -72,7 +73,7 @@ class QuestionBankContractTest {
         val dtos = loadDtos()
             .filter { it.type == QuestionType.SHORT.code || it.type == QuestionType.CASE.code }
 
-        assertEquals(5, dtos.size)
+        assertEquals(7, dtos.size)
         dtos.forEach { question ->
             assertTrue("主观题 ${question.id} 应有参考答案", question.answer.isNotBlank())
             assertTrue("主观题 ${question.id} 应有评分要点", question.scoringPoints.isNotEmpty())
