@@ -151,29 +151,29 @@ class ExamTest {
         val sample = loadSampleQuestions()
         val paper = assembleExam(sample, Random(2026))
 
-        assertEquals(80, paper.totalQuestions)
-        assertEquals(220, paper.totalScore)
-        assertEquals(154, paper.passScore)
+        // 当前内置题库：单选 1207、简答 3、案例 4（判断题不参与组卷）。
+        // 单选题量足够；简答缺 6；案例够用不形成缺口 → 共 81 题、满分 240、合格线 168。
+        assertEquals(81, paper.totalQuestions)
+        assertEquals(240, paper.totalScore)
+        assertEquals(168, paper.passScore)
         assertTrue(paper.shortened)
         assertEquals(
-            mapOf(
-                QuestionType.SHORT to 6,
-                QuestionType.CASE to 1
-            ),
+            mapOf(QuestionType.SHORT to 6),
             paper.shortage
         )
         assertEquals(0, paper.shortage[QuestionType.SINGLE] ?: 0)
-        assertEquals(80, paper.questions.map { it.question.id }.toSet().size)
+        assertEquals(0, paper.shortage[QuestionType.CASE] ?: 0)
+        assertEquals(81, paper.questions.map { it.question.id }.toSet().size)
         assertTrue(paper.questions.none { it.question.type == QuestionType.JUDGE.code })
         assertEquals(
-            mapOf("single" to 75, "short" to 3, "case" to 2),
+            mapOf("single" to 75, "short" to 3, "case" to 3),
             paper.questions.groupingBy { it.question.type }.eachCount()
         )
 
         val preview = previewExam(sample)
-        assertEquals(80, preview.totalQuestions)
-        assertEquals(220, preview.totalScore)
-        assertEquals(154, preview.passScore)
+        assertEquals(81, preview.totalQuestions)
+        assertEquals(240, preview.totalScore)
+        assertEquals(168, preview.passScore)
         assertTrue(preview.shortened)
         assertTrue(preview.canStart)
         assertEquals(paper.shortage, preview.shortage)
