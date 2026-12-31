@@ -6,6 +6,23 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/**
+ * 版本号单一来源：CI 推 tag 时用 -PnurseVersionName / -PnurseVersionCode 注入，
+ * 本地构建未传时回退到默认值，并按与 release.yml 相同的规则从 versionName 推导 versionCode
+ * （major*1000000 + minor*10000 + patch*100），保证只增不减。
+ */
+val nurseVersionName = (findProperty("nurseVersionName") as String?)
+    ?.takeIf { it.isNotBlank() }
+    ?: "1.0.0"
+
+val nurseVersionCode: Int = (findProperty("nurseVersionCode") as String?)?.toIntOrNull()
+    ?: run {
+        val parts = nurseVersionName.removePrefix("v").split('.')
+        fun part(index: Int) =
+            parts.getOrNull(index)?.takeWhile(Char::isDigit)?.toIntOrNull() ?: 0
+        part(0) * 1_000_000 + part(1) * 10_000 + part(2) * 100
+    }
+
 android {
     namespace = "io.github.goodyaoshi.lemonnursecabin"
     compileSdk = 35
@@ -14,12 +31,25 @@ android {
         applicationId = "io.github.goodyaoshi.lemonnursecabin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = nurseVersionCode
+        versionName = nurseVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        // 正式签名：密钥信息通过 local.properties / CI Secrets 注入，绝不写进仓库。
+        create("release") {
+            val keystorePath = findProperty("nurseKeyStorePath") as String?
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = findProperty("nurseKeyStorePassword") as String?
+                keyAlias = findProperty("nurseKeyAlias") as String?
+                keyPassword = findProperty("nurseKeyPassword") as String?
+            }
         }
     }
 
@@ -30,6 +60,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // 配了正式 keystore 用正式签名；CI 未配 Secrets 时回退 debug 签名，
+            // 保证仍能产出可安装的 APK（仅用于内部试用，正式对外发布请配置签名）。
+            signingConfig = if (findProperty("nurseKeyStorePath") != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

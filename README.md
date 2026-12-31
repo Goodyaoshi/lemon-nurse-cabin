@@ -1,2 +1,302 @@
-# lemon-nurse-cabin
-柠檬的护考小屋
+# 柠檬的护考小屋 LemonNurseCabin
+
+<p align="center">
+  <a href="#"><img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/minSdk-26-FF8A00" alt="minSdk 26" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/%E9%A2%98%E5%BA%93-3000%20%E9%A2%98-22c55e" alt="3000 题" /></a>
+</p>
+
+> 把护考考点，一题一题刷进脑子。
+
+柠檬的护考小屋是一款面向**护理学专升本 / 护考备考**的 Android 刷题 App，内置 3000 道高频考点题，
+覆盖护理学基础、内科护理学、外科护理学三科 40 章。像考驾照刷科一那样：顺序过一遍、随机反复刷、
+错题单独练、按真实考试结构组卷模考，题目刷熟为止。
+
+> 题库、答题记录、错题本**全部只保存在手机本机**，应用不申请网络权限、不依赖任何云服务。
+> 内置题库随 APK 打包，离线可用；卸载或清除数据后记录会丢失，备考期间请不要清理应用数据。
+
+---
+
+## 功能特点
+
+**刷题**
+
+- 📚 **三科独立入口**：护理学基础、内科护理学、外科护理学按科目分别练习，也可选「全部科目」混合刷。
+- 🔁 **顺序练习 / 随机练习**：顺序巩固按章节推进，随机自测打乱题序避免机械记忆，可随时切换。
+- 🎯 **按题型筛选**：单选题、判断题、简答题、案例分析题分别练习，也可「全部题型」。
+- 📝 **即时判分与解析**：单选题、判断题作答即判对错并给出解析；简答题、案例分析题对照参考答案与评分要点自评。
+- 💾 **断点续练**：练习进度自动保存，退出后回到首页点「继续刷题」接着上次的题继续。
+- 🃏 **答题卡**：随时查看本轮作答情况，跳题回到任意一题。
+
+**错题本**
+
+- 📕 **自动收录**：答错的题自动进入错题本，答对不会重复收录。
+- 🗂 **分类筛选**：按科目、题型筛选错题，也可以看全部错题。
+- 🔂 **错题重练**：从错题本直接发起重练；确认掌握后可移出错题本。
+
+**模拟考试**
+
+- 🧾 **标准考试蓝图**：单选 75×2 分、简答 9×10 分、案例 3×20 分，满分 300 分，时长 150 分钟，合格线 70%（210 分）。
+- 🎲 **按考点均衡组卷**：各题型内按科目轮转、章节轮转抽题，尽量覆盖三科各章，同一题不重复。
+- 🚫 **判断题不进入模拟考试**，只考单选、简答、案例三类。
+- ⏱ **倒计时与自动交卷**：倒计时基于截止时间计算，可靠不漂移；剩余 10 分钟提醒，超时自动交卷。
+- ✍️ **主观题自评**：简答、案例交卷后逐题对照参考答案与评分要点，自评「我答对了 / 我答错了」，结果立即保存。
+- 📊 **成绩与错题联动**：汇总总分、各题型得分、合格判定与待自评数；答错的题自动收进错题本。
+- ⚠️ **题量不足自动降级**：可用题量不够时按实际能抽到的题数组卷，并按实际满分重新计算合格线（`70%` 向上取整）。
+
+**首页与学习状态**
+
+- 🏠 **学习概览**：已刷题数、当前错题总数、三科各自进度一屏掌握。
+- ▶️ **继续入口**：未完成的练习、考试、待自评结果都可在首页一键继续。
+- 🧩 **学习进度落库**：作答记录、错题、会话快照全部保存在本地 Room 数据库与 SharedPreferences。
+
+---
+
+## 题库说明
+
+题库是一份打包在 `app/src/main/assets/questions.json` 里的结构化 JSON，首次启动（或题库版本变化）时
+由 `QuestionBankValidator` 校验后写入 Room；应用后续所有练习、模考、错题本都从本地数据库读取。
+
+### 题量分布（共 3000 题 / 40 章 / 1322 个知识点）
+
+| 科目 | 章节数 | 题量 | 说明 |
+| --- | ---: | ---: | --- |
+| 护理学基础 | 16 | 1200 | 逐小节覆盖，高频章节加密 |
+| 内科护理学 | 8 | 900 | 按系统与大纲考查要点展开 |
+| 外科护理学 | 16 | 900 | 按外科各系统疾病分章 |
+| **合计** | **40** | **3000** | — |
+
+**题型构成**：单选题 1207、判断题 1786、简答题 3、案例分析题 4。客观题合计 2993 道，占 99.8%，
+便于反复快速刷题；主观题保留给模拟考试与自评练习使用。
+
+### 章节配额
+
+**护理学基础（16 章，1200 题）**
+
+| 章节 | 题量 | 章节 | 题量 |
+| --- | ---: | --- | ---: |
+| 护理程序与医院环境 | 40 | 冷、热疗法 | 60 |
+| 预防与控制医院感染 | 100 | 饮食与营养 | 80 |
+| 患者入院和出院的护理 | 60 | 排泄 | 90 |
+| 患者的安全与护士的职业防护 | 75 | 给药 | 105 |
+| 患者的清洁卫生 | 85 | 静脉输液与输血 | 100 |
+| 休息与活动 | 55 | 标本采集 | 55 |
+| 医疗与护理文件 | 60 | 病情观察及危重患者的抢救与护理 | 70 |
+| 生命体征的评估与护理 | 110 | 临终护理 | 55 |
+
+**内科护理学（8 章，900 题）**
+
+| 章节 | 题量 |
+| --- | ---: |
+| 呼吸系统疾病病人的护理 | 150 |
+| 循环系统疾病病人的护理 | 160 |
+| 消化系统疾病病人的护理 | 150 |
+| 泌尿系统疾病病人的护理 | 105 |
+| 血液系统疾病病人的护理 | 85 |
+| 内分泌与代谢性疾病病人的护理 | 100 |
+| 神经系统疾病病人的护理 | 85 |
+| 风湿免疫与传染病病人的护理 | 65 |
+
+**外科护理学（16 章，900 题）**
+
+| 章节 | 题量 | 章节 | 题量 |
+| --- | ---: | --- | ---: |
+| 外科护理概论与水电解质酸碱平衡 | 45 | 胸部疾病病人的护理 | 70 |
+| 外科休克病人的护理 | 60 | 腹外疝与腹部损伤病人的护理 | 50 |
+| 麻醉病人的护理 | 45 | 胃十二指肠与肠疾病病人的护理 | 65 |
+| 围手术期病人的护理 | 75 | 肝胆胰疾病病人的护理 | 65 |
+| 外科感染病人的护理 | 70 | 泌尿系统疾病病人的护理 | 50 |
+| 损伤与创伤急救病人的护理 | 50 | 骨与关节疾病病人的护理 | 55 |
+| 烧伤与冻伤病人的护理 | 50 | 颅脑与周围血管疾病病人的护理 | 50 |
+| 颈部疾病病人的护理 | 55 | 乳房疾病病人的护理 | 45 |
+
+### 题目数据契约
+
+题库 JSON 是 `QuestionDto` 的序列化结果，字段与校验规则由 `QuestionBankSource.kt` 定义：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | String | 全局唯一，如 `JC-001`、`NK-100`、`WK-530` |
+| `subject` | String | 只能是 `护理学基础` / `内科护理学` / `外科护理学` |
+| `chapter` | String | 所属章节，必须是上表章节之一 |
+| `knowledge_point` | String | 知识点名称，用于按考点归类与查重 |
+| `type` | String | `single` 单选 / `judge` 判断 / `short` 简答 / `case` 案例 |
+| `difficulty` | String | `基础` / `中等` / `难` |
+| `cognitive_level` | String | `记忆` / `理解` / `应用` / `分析` |
+| `question` | String | 题干（判断题的题干即待判断的陈述） |
+| `options` | List\<String\> | 单选题 4 个选项，必须以 `A. ` ~ `D. ` 开头；判断/主观题为空 |
+| `answer` | String | 单选 `A`~`D`；判断 `正确` / `错误`；主观题为参考答案 |
+| `explanation` | String | 解析；主观题可为空串但必须有 `scoring_points` |
+| `scoring_points` | List\<String\> | 主观题评分要点，非主观题为空列表 |
+| `source` | String | 来源说明 |
+| `needs_review` | Boolean | 标记为待人工复核（现有题库中 320 题为 true） |
+
+示例：
+
+```json
+{
+  "id": "JC-001",
+  "subject": "护理学基础",
+  "chapter": "生命体征的评估与护理",
+  "knowledge_point": "体温的正常范围",
+  "type": "single",
+  "difficulty": "基础",
+  "cognitive_level": "记忆",
+  "question": "成人腋下体温的正常范围是",
+  "options": [
+    "A. 36.0～37.0℃",
+    "B. 36.3～37.2℃",
+    "C. 36.5～37.7℃",
+    "D. 37.0～38.0℃"
+  ],
+  "answer": "A",
+  "explanation": "成人正常体温参考范围：腋温 36.0～37.0℃，口温 36.3～37.2℃，肛温 36.5～37.7℃。测量腋温前应擦干腋窝汗液，将体温计水银端置于腋窝深处并夹紧，测量约 10 分钟。",
+  "scoring_points": [],
+  "source": "内置样题 · 2026 护考大纲核心考点",
+  "needs_review": false
+}
+```
+
+### 题库版本与重新导入
+
+`QuestionBankConfig.VERSION`（当前 `1.6.0`）与 Room 中记录的已入库版本比对：首次启动、或版本不一致时，
+重新解析并校验 `questions.json` 后入库；校验不通过会停留在启动错误页并给出缺失/错误说明。
+**替换题库文件后必须同步提升该版本号**，否则已安装的 App 不会重新导入。
+
+### 更新题库的三步
+
+1. 替换 `app/src/main/assets/questions.json`；
+2. 把 `app/src/main/java/.../data/source/QuestionBankSource.kt` 里 `QuestionBankConfig.VERSION` 递增；
+3. 同步更新 `app/src/test/java/.../QuestionBankContractTest.kt` 中硬编码的题量/题型断言（总题数、分科题数、
+   题型数、章节数），运行 `./gradlew :app:testDebugUnitTest` 确认通过。
+
+---
+
+## 技术栈
+
+- Kotlin 2.0.21 + Coroutines / Flow
+- Jetpack Compose（BOM 2024.10.01，Material 3）+ Navigation Compose
+- Room 2.6.1（含 KSP 与 schema 导出）
+- kotlinx.serialization（题库 JSON 解析与会话快照）
+- KSP 2.0.21-1.0.28
+- Android Gradle Plugin 8.7.3 / Gradle 8.9
+- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试）
+
+---
+
+## 项目结构
+
+```text
+.
+├─ app/
+│  ├─ src/main/
+│  │  ├─ assets/questions.json          # 内置题库（3000 题）
+│  │  ├─ java/io/github/goodyaoshi/lemonnursecabin/
+│  │  │  ├─ data/
+│  │  │  │  ├─ local/                   # Room 实体、DAO、数据库与类型转换
+│  │  │  │  ├─ model/                   # QuestionDto、科目/题型枚举、统计模型
+│  │  │  │  ├─ repository/              # CabinRepository（入库、作答、错题、统计）、SessionStore
+│  │  │  │  └─ source/                  # QuestionBankConfig / QuestionBankValidator
+│  │  │  ├─ di/AppContainer.kt          # 手动依赖容器
+│  │  │  ├─ domain/                     # 判分、考试规则与组卷算法（ExamModels、Grading）
+│  │  │  ├─ ui/
+│  │  │  │  ├─ components/              # 通用组件
+│  │  │  │  ├─ navigation/              # 路由与底部导航
+│  │  │  │  ├─ screens/                 # 首页、刷题设置/答题、错题本、模考设置/答题/结果、启动页
+│  │  │  │  └─ theme/                   # 柠檬系配色与字体
+│  │  │  ├─ MainActivity.kt
+│  │  │  └─ NurseCabinApplication.kt
+│  │  └─ res/                           # 图标、主题、字符串
+│  └─ src/test/                         # 题库契约、校验器、判分、模考与练习会话测试
+├─ gradle/libs.versions.toml            # 版本目录
+├─ .github/workflows/release.yml        # 推送 tag 自动构建并发布 APK
+└─ .gitlab-ci.yml                       # 已有的 GitLab CI（单测 + lint + debug 包）
+```
+
+架构采用 MVVM：
+
+```text
+UI（Compose Screen） -> ViewModel（CabinViewModel） -> Repository（CabinRepository） -> Room DB
+```
+
+---
+
+## 安装方法
+
+### 环境要求
+
+- Android Studio 最新稳定版（或命令行 Gradle）
+- JDK 17 及以上（CI 使用 21）
+- Android SDK 35（`compileSdk 35`，`minSdk 26`，`targetSdk 34`）
+
+### 克隆与构建
+
+```bash
+git clone https://github.com/Goodyaoshi/lemon-nurse-cabin.git
+cd lemon-nurse-cabin
+
+# 指定本机 Android SDK 路径（仓库内也随带了一份 android-sdk，可写 sdk.dir=.../android-sdk）
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+./gradlew assembleDebug
+```
+
+Windows：
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+安装到设备：
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+运行单元测试：
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+### 自动构建 APK（GitHub Actions）
+
+推送形如 `v1.0.0` 的 tag 时，`.github/workflows/release.yml` 会自动：
+
+1. 校验单测与 lint；
+2. 构建 release APK（有签名 Secrets 时用正式 keystore，否则回退 debug 签名，保证 APK 可安装）；
+3. 创建 GitHub Release 并附上 `lemon-nurse-cabin-<版本>.apk` 与 `.sha256` 校验文件。
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+版本号由 tag 推导（`versionName` = tag 去掉前缀 `v`，`versionCode` = `major*1000000 + minor*10000 + patch*100`）。
+
+---
+
+## 配置说明
+
+| 配置项 | 位置 | 说明 |
+| --- | --- | --- |
+| `applicationId` | `app/build.gradle.kts` | `io.github.goodyaoshi.lemonnursecabin` |
+| `minSdk` / `targetSdk` / `compileSdk` | `app/build.gradle.kts` | `26 / 34 / 35` |
+| 内置题库 | `app/src/main/assets/questions.json` | 3000 题，随 APK 打包 |
+| 题库版本 | `QuestionBankSource.kt` → `QuestionBankConfig.VERSION` | 当前 `1.6.0`；变更才触发重新入库 |
+| 本地数据库 | Room（`lemon_nurse_cabin.db`） | 题目、作答记录、错题、会话快照 |
+| 练习会话 | SharedPreferences（`SessionStore`） | 未完成的练习/考试/自评状态，用于断点续练 |
+| 网络权限 | 无 | 应用不申请任何网络权限，纯离线 |
+| 应用版本 | `app/build.gradle.kts` / tag | 当前 `1.0.0`；CI 构建时由 tag 覆盖 |
+
+---
+
+## 免责声明与使用建议
+
+- 题库依据护理学通用教材共识与护考大纲高频考点编写，用于**复习刷题**，不能替代学校指定教材与教学要求。
+- 现有题库中 320 题带有 `needs_review: true` 标记，属于沿用原库的「待人工复核」题，建议对照学校教材校对后再取消标记。
+- 若以本校课程大纲为准，可继续按大纲调整各章题量分配；外科 16 章目前按通用外科考点划分。
+- 模拟考试按 300 分蓝图组卷，而题库当前只有 3 道简答题、4 道案例题；简答缺口 6 题，模考会自动降级为
+  3 道简答并在页面提示「题量不足，已按可用题量组卷」，合格线按实际满分重新计算。补足简答题后即恢复标准蓝图。
