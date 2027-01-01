@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.goodyaoshi.lemonnursecabin.ui.CabinViewModel
+import io.github.goodyaoshi.lemonnursecabin.ui.CabinViewModelFactory
 import io.github.goodyaoshi.lemonnursecabin.ui.navigation.CabinApp
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.LemonNurseCabinTheme
 
@@ -19,7 +20,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             LemonNurseCabinTheme {
                 val viewModel: CabinViewModel = viewModel(
-                    factory = CabinViewModel.Factory(appContainer.repository)
+                    factory = CabinViewModelFactory(appContainer.repository)
                 )
                 CabinApp(viewModel = viewModel)
             }

@@ -35,7 +35,7 @@ cache:
 unit_test:
   stage: test
   script:
-    - ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+    - ./gradlew :app:testDebugUnitTest :desktop:test --no-daemon --console=plain
     - ./gradlew :app:lintDebug --no-daemon --console=plain
   artifacts:
     when: always

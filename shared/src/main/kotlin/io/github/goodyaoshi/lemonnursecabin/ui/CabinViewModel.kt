@@ -1,8 +1,6 @@
 package io.github.goodyaoshi.lemonnursecabin.ui
 
-import android.os.SystemClock
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.goodyaoshi.lemonnursecabin.data.local.QuestionEntity
 import io.github.goodyaoshi.lemonnursecabin.data.local.SubjectWrongCount
@@ -377,7 +375,7 @@ class CabinViewModel(
         examTimerJob?.cancel()
         repository.clearExamSession()
         val durationSeconds = ExamConfig.DURATION_MINUTES * 60L
-        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowElapsed = elapsedRealtimeMillis()
         _examState.update { state ->
             state.copy(
                 paper = paper,
@@ -412,7 +410,7 @@ class CabinViewModel(
                 }
                 val remaining = remainingSeconds(
                     deadlineMillis = state.deadlineElapsedMillis,
-                    nowMillis = SystemClock.elapsedRealtime()
+                    nowMillis = elapsedRealtimeMillis()
                 )
                 _examState.update { it.copy(remainingSeconds = remaining) }
                 if (remaining <= 0L) {
@@ -431,7 +429,7 @@ class CabinViewModel(
         examTimerJob?.cancel()
         val remaining = remainingSeconds(
             deadlineMillis = state.deadlineElapsedMillis,
-            nowMillis = SystemClock.elapsedRealtime()
+            nowMillis = elapsedRealtimeMillis()
         )
         _examState.update {
             it.copy(
@@ -463,7 +461,7 @@ class CabinViewModel(
             it.copy(
                 isPaused = false,
                 remainingSeconds = remaining,
-                deadlineElapsedMillis = SystemClock.elapsedRealtime() + remaining * 1000L
+                deadlineElapsedMillis = elapsedRealtimeMillis() + remaining * 1000L
             )
         }
         startExamTimer()
@@ -691,18 +689,6 @@ class CabinViewModel(
                 runCatching { repository.recordAnswer(write.question, write.userAnswer, write.isCorrect) }
                     .onFailure { postMessage("保存模拟考试作答失败：${it.message ?: "未知错误"}") }
             }
-        }
-    }
-
-    class Factory(
-        private val repository: CabinRepository
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            if (modelClass.isAssignableFrom(CabinViewModel::class.java)) {
-                return CabinViewModel(repository) as T
-            }
-            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }
 }

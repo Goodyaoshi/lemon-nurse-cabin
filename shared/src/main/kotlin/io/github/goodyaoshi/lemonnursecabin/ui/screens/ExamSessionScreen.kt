@@ -1,6 +1,5 @@
 package io.github.goodyaoshi.lemonnursecabin.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.goodyaoshi.lemonnursecabin.ui.components.PlatformBackHandler
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
 import io.github.goodyaoshi.lemonnursecabin.ui.ExamUiState
@@ -158,7 +158,7 @@ fun ExamSessionScreen(
         scrollState.scrollTo(0)
     }
 
-    BackHandler {
+    PlatformBackHandler {
         if (state.isPaused) onPauseAndLeave() else onRequestExit()
     }
 

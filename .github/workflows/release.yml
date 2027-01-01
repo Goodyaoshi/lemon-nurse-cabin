@@ -1,6 +1,6 @@
-name: Release APK
+name: Release
 
-# 触发方式：推送形如 v1.0.0 的 tag 时自动构建并发布 Release。
+# 触发方式：推送形如 v1.0.0 的 tag 时自动构建并发布 Release（Android APK + Windows 安装包）。
 # 版本号来源：versionName 取 tag（去掉前缀 v），versionCode 由 tag 推导：
 # major*1000000 + minor*10000 + patch*100，保证只增不减，与 build.gradle.kts 的本地推导规则一致。
 on:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  android:
     # 固定 24.04 而非 ubuntu-latest：镜像预装 android-35、build-tools 35.0.0 与 platform-tools，
     # 无需额外调用 sdkmanager。
     runs-on: ubuntu-24.04
@@ -89,10 +89,10 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
-      - name: Run unit tests
+      - name: Run Android unit tests
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
+          ./gradlew :app:testDebugUnitTest :desktop:test --no-daemon --console=plain
 
       - name: Build release APK
         env:
@@ -124,18 +124,148 @@ jobs:
             | awk '{print $1}' > "lemon-nurse-cabin-${{ steps.version.outputs.name }}.apk.sha256"
           cat "lemon-nurse-cabin-${{ steps.version.outputs.name }}.apk.sha256"
 
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: |
+            lemon-nurse-cabin-${{ steps.version.outputs.name }}.apk
+            lemon-nurse-cabin-${{ steps.version.outputs.name }}.apk.sha256
+
+  windows:
+    # Windows 安装包必须在 Windows 主机上打包（jpackage 不支持交叉编译）。
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Point Gradle wrapper at official distribution
+        shell: pwsh
+        run: |
+          $p = "gradle/wrapper/gradle-wrapper.properties"
+          (Get-Content $p -Raw).Replace("mirrors.cloud.tencent.com/gradle/", "services.gradle.org/distributions/").Replace("networkTimeout=10000", "networkTimeout=60000") | Set-Content $p -Encoding ascii
+          Select-String -Path $p -Pattern "distributionUrl"
+
+      - name: Write local.properties for Android SDK
+        shell: pwsh
+        run: |
+          $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
+          Write-Host "Android SDK: $sdk"
+          if ($sdk) {
+            "sdk.dir=$($sdk.Replace('\','/'))" | Set-Content -Encoding ascii local.properties
+          }
+
+      - name: Ensure WiX Toolset 3 for MSI packaging
+        shell: pwsh
+        run: |
+          # JDK 17/21 的 jpackage 生成 MSI 需要 WiX 3.x（candle.exe / light.exe），WiX 4/5 不兼容。
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin",
+            "${env:ProgramFiles}\WiX Toolset v3.14\bin"
+          )
+          $candidates += Get-ChildItem "${env:ProgramFiles(x86)}" -Directory -Filter "WiX Toolset v3*" -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName "bin" }
+          $wix = $candidates | Where-Object { $_ -and (Test-Path (Join-Path $_ "candle.exe")) } | Select-Object -First 1
+          if (-not $wix) {
+            Write-Host "WiX v3 not found on runner, downloading WiX 3.14.1..."
+            $zip = Join-Path $env:RUNNER_TEMP "wix314.zip"
+            Invoke-WebRequest -Uri "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip" -OutFile $zip
+            $dest = Join-Path $env:RUNNER_TEMP "wix314"
+            Expand-Archive -Path $zip -DestinationPath $dest -Force
+            $wix = $dest
+          }
+          Write-Host "Using WiX: $wix"
+          $wix | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & (Join-Path $wix "candle.exe") -? | Select-Object -First 1
+
+      - name: Cache Gradle
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-v1-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: gradle-v1-${{ runner.os }}-
+
+      - name: Derive version from tag
+        id: version
+        shell: pwsh
+        run: |
+          $name = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($name -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "tag 必须形如 v1.0.0（三段语义化版本），当前为 $env:GITHUB_REF_NAME"
+            exit 1
+          }
+          Write-Host "version=$name"
+          "name=$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Run desktop unit tests
+        shell: pwsh
+        run: |
+          .\gradlew.bat :desktop:test --no-daemon --console=plain
+
+      - name: Build desktop distributable and MSI
+        shell: pwsh
+        run: |
+          .\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi --no-daemon --console=plain -PnurseVersionName="${{ steps.version.outputs.name }}"
+
+      - name: Collect Windows artifacts and checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.name }}"
+          $msi = Get-ChildItem "desktop\build\compose\binaries\main-release\msi\*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "未找到 MSI 安装包" }
+          Copy-Item $msi.FullName "lemon-nurse-cabin-$ver-windows-x64.msi"
+          Compress-Archive -Path "desktop\build\compose\binaries\main-release\app\LemonNurseCabin" -DestinationPath "lemon-nurse-cabin-$ver-windows-x64-portable.zip" -CompressionLevel Optimal
+          foreach ($f in @("lemon-nurse-cabin-$ver-windows-x64.msi", "lemon-nurse-cabin-$ver-windows-x64-portable.zip")) {
+            $hash = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            "$hash" | Set-Content -Encoding ascii -NoNewline "$f.sha256"
+            Write-Host "$f  $hash"
+          }
+          Get-ChildItem "lemon-nurse-cabin-$ver-windows-x64*" | Select-Object Name, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: |
+            lemon-nurse-cabin-*-windows-x64.msi
+            lemon-nurse-cabin-*-windows-x64.msi.sha256
+            lemon-nurse-cabin-*-windows-x64-portable.zip
+            lemon-nurse-cabin-*-windows-x64-portable.zip.sha256
+
+  publish:
+    needs: [android, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: dist
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-build
+          path: dist
+
       - name: Delete existing release for this tag
         # 对同一 tag 重新发布时先删除旧 Release 及其资产；首次发布时为 no-op。
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: gh release delete "$GITHUB_REF_NAME" --yes || true
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            lemon-nurse-cabin-${{ steps.version.outputs.name }}.apk
-            lemon-nurse-cabin-${{ steps.version.outputs.name }}.apk.sha256
+          files: dist/*
           generate_release_notes: true
           draft: false
           prerelease: false

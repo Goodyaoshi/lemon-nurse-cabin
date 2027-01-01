@@ -1,13 +1,8 @@
 package io.github.goodyaoshi.lemonnursecabin.data.source
 
-import android.content.Context
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionDto
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 object QuestionBankConfig {
     const val ASSET_FILE = "questions.json"
@@ -23,26 +18,6 @@ class QuestionBankException(message: String) : Exception(message)
  */
 interface QuestionBankSource {
     suspend fun loadQuestions(): List<QuestionDto>
-}
-
-class AssetQuestionBankSource(
-    private val context: Context
-) : QuestionBankSource {
-    private val json = Json { ignoreUnknownKeys = true }
-
-    override suspend fun loadQuestions(): List<QuestionDto> = withContext(Dispatchers.IO) {
-        val raw = context.assets
-            .open(QuestionBankConfig.ASSET_FILE)
-            .bufferedReader(Charsets.UTF_8)
-            .use { it.readText() }
-        try {
-            json.decodeFromString<List<QuestionDto>>(raw)
-        } catch (e: SerializationException) {
-            throw QuestionBankException("题库 JSON 解析失败：${e.message ?: "格式不正确"}")
-        } catch (e: IllegalArgumentException) {
-            throw QuestionBankException("题库 JSON 解析失败：${e.message ?: "格式不正确"}")
-        }
-    }
 }
 
 /** 对题库进行契约校验，避免坏题进入数据库。 */

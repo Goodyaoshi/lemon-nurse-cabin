@@ -1,21 +1,23 @@
 # 柠檬的护考小屋 LemonNurseCabin
 
 <p align="center">
-  <a href="#"><img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/platform-Android%20%7C%20Windows-3DDC84?logo=android&logoColor=white" alt="Android & Windows" /></a>
   <a href="#"><img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" /></a>
   <a href="#"><img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" /></a>
+  <a href="#"><img src="https://img.shields.io/badge/Compose%20Multiplatform-1.7.3-4285F4?logo=kotlin&logoColor=white" alt="Compose Multiplatform" /></a>
   <a href="#"><img src="https://img.shields.io/badge/minSdk-26-FF8A00" alt="minSdk 26" /></a>
   <a href="#"><img src="https://img.shields.io/badge/%E9%A2%98%E5%BA%93-4600%20%E9%A2%98-22c55e" alt="4600 题" /></a>
 </p>
 
 > 把护考考点，一题一题刷进脑子。
 
-柠檬的护考小屋是一款面向**护理学专升本 / 护考备考**的 Android 刷题 App，内置 4600 道高频考点题，
+柠檬的护考小屋是一款面向**护理学专升本 / 护考备考**的刷题应用，提供 **Android App** 与 **Windows 桌面版**（基于 Compose Multiplatform，双端共用同一套界面与业务代码），内置 4600 道高频考点题，
 覆盖护理学基础、内科护理学、外科护理学三科 62 章。像考驾照刷科一那样：顺序过一遍、随机反复刷、
 错题单独练、按真实考试结构组卷模考，题目刷熟为止。
 
-> 题库、答题记录、错题本**全部只保存在手机本机**，应用不申请网络权限、不依赖任何云服务。
-> 内置题库随 APK 打包，离线可用；卸载或清除数据后记录会丢失，备考期间请不要清理应用数据。
+> 题库、答题记录、错题本**全部只保存在本机**，应用不申请网络权限、不依赖任何云服务。
+> 内置题库随安装包打包，离线可用；卸载或清除数据后记录会丢失，备考期间请不要清理应用数据。
+> 手机与电脑的数据各自独立保存、互不同步（双端都没有联网同步功能）。
 
 ---
 
@@ -28,6 +30,7 @@
 - 🎯 **按题型筛选**：单选题、多选题、判断题分别练习，也可「全部题型」，与正式考试题型完全一致。
 - 📝 **即时判分与解析**：单选、判断点选即判并展开解析；多选题可反复勾选、点「确认答案」一次性判分。
 - 👆 **手势翻题**：答题区支持**左滑上一题、右滑下一题**，未作答也可自由翻看；底部按钮同样保留。
+  Android 用手指滑动，Windows 桌面版用鼠标按住左右拖动即可（触摸屏同样支持）。
 - 💾 **断点续练**：练习进度自动保存，退出后回到首页点「继续刷题」接着上次的题继续。
 - 🃏 **答题卡**：随时查看本轮作答情况，跳题回到任意一题。
 
@@ -52,7 +55,26 @@
 
 - 🏠 **学习概览**：已刷题数、当前错题总数、三科各自进度一屏掌握。
 - ▶️ **继续入口**：未完成的练习可在首页一键继续；暂停的模拟考试在模考页顶部「未完成的模拟考试」卡片继续，也能在那里放弃并重新组卷。
-- 🧩 **学习进度落库**：作答记录、错题、会话快照全部保存在本地 Room 数据库与 SharedPreferences。
+- 🧩 **学习进度落库**：Android 端作答记录、错题、会话快照保存在本地 Room 数据库与 SharedPreferences；
+  Windows 桌面版保存在 `%APPDATA%\LemonNurseCabin` 下的本地 JSON 文件，统计口径与手机端完全一致。
+
+---
+
+## Windows 桌面版
+
+Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）** 实现，与 Android 端共用 `shared/` 下的同一份界面与业务源码（首页、刷题、错题本、模拟考试、暂停续考、错题重练等完全一致），不是另起炉灶的简化版。
+
+| 项目 | 说明 |
+| --- | --- |
+| 系统要求 | Windows 10 / 11 64 位（x64），无需另装 Java 或 Android 模拟器 |
+| 推荐安装包 | `lemon-nurse-cabin-<版本>-windows-x64.msi`：双击安装，自带精简 JRE，按当前用户安装无需管理员权限，带开始菜单与桌面快捷方式 |
+| 免安装版 | `lemon-nurse-cabin-<版本>-windows-x64-portable.zip`：解压后运行 `LemonNurseCabin\LemonNurseCabin.exe` |
+| 学习数据 | `%APPDATA%\LemonNurseCabin\`：`progress.json`（作答进度与错题）、`sessions.json`（练习/考试断点） |
+| 窗口 | 默认 480×920 的手机竖屏比例，可自由缩放（最小 380×640），适合挂在屏幕一侧利用碎片时间刷题 |
+| 离线 | 与 Android 端一致，内置 4600 题，不联网、不申请任何权限 |
+
+> 卸载或删除 `%APPDATA%\LemonNurseCabin` 会清空学习记录，备考期间请保留该目录；覆盖安装新版本会保留数据。
+> 桌面版与手机端数据各自保存在本机、互不同步（双端均无联网同步功能）。
 
 ---
 
@@ -242,6 +264,8 @@
 | `res/drawable/ic_launcher_foreground.xml` | 徽章、十字、叶片、高光与暗部，作为前景层 |
 | `res/drawable/ic_launcher_monochrome.xml` | 单色圆盘 + 镂空十字，供 Android 13+ 主题图标取色 |
 | `res/mipmap-anydpi/ic_launcher*.xml` | 自适应图标装配（background / foreground / monochrome） |
+| `desktop/src/main/resources/icon.ico` | Windows 安装包 / exe / 快捷方式图标（含 16～256 多尺寸） |
+| `desktop/src/main/resources/app-icon.png` | 桌面版窗口标题栏与任务栏图标 |
 
 前景所有关键图形都落在以 (54,54) 为圆心、半径 33 的**安全区**内，
 在圆形、圆角方形、方形、超椭圆等系统遮罩下都不会被裁切；品牌色为柠檬黄 `#FFCF3F`、深金边 `#D89000`、
@@ -252,12 +276,14 @@
 ## 技术栈
 
 - Kotlin 2.0.21 + Coroutines / Flow
-- Jetpack Compose（BOM 2024.10.01，Material 3）+ Navigation Compose
-- Room 2.6.1（含 KSP 与 schema 导出）
-- kotlinx.serialization（题库 JSON 解析与会话快照）
+- Jetpack Compose（BOM 2024.10.01，Material 3）+ Navigation Compose（Android）
+- Compose Multiplatform 1.7.3（Windows 桌面版）：Material 3 1.7.3、Lifecycle 2.8.4、Navigation 2.8.0-alpha11、kotlinx-coroutines-swing
+- Room 2.6.1（Android，含 KSP 与 schema 导出）
+- kotlinx.serialization（题库 JSON 解析、会话快照与桌面端本地存储）
 - KSP 2.0.21-1.0.28
 - Android Gradle Plugin 8.7.3 / Gradle 8.9
-- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试）
+- Windows 打包：Compose Desktop `jpackage`（MSI / 便携版 exe，Windows 主机上构建）
+- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`DesktopRepositoryTest`）
 
 ---
 
@@ -265,35 +291,52 @@
 
 ```text
 .
-├─ app/
+├─ shared/src/main/kotlin/io/github/goodyaoshi/lemonnursecabin/
+│  ├─ data/model/                       # QuestionDto、科目/题型枚举、统计模型（双端共享）
+│  ├─ data/repository/SavedSessions.kt  # 练习/考试断点数据类（双端共享）
+│  ├─ data/source/QuestionBankSource.kt # 题库来源接口、配置与校验器（双端共享）
+│  ├─ domain/                           # 判分、考试规则与组卷算法（ExamModels、Grading）
+│  └─ ui/
+│     ├─ CabinViewModel.kt / CabinUiState.kt   # 共享 ViewModel 与界面状态
+│     ├─ components/                    # 通用组件、滑动翻题手势、返回键封装
+│     ├─ navigation/                    # 路由与底部导航
+│     ├─ screens/                       # 首页、刷题设置/答题、错题本、模考设置/答题/结果、启动页
+│     └─ theme/                         # 柠檬系配色与字体
+├─ app/                                 # Android 端
 │  ├─ src/main/
 │  │  ├─ assets/questions.json          # 内置题库（4600 题）
 │  │  ├─ java/io/github/goodyaoshi/lemonnursecabin/
-│  │  │  ├─ data/
-│  │  │  │  ├─ local/                   # Room 实体、DAO、数据库与类型转换
-│  │  │  │  ├─ model/                   # QuestionDto、科目/题型枚举、统计模型
-│  │  │  │  ├─ repository/              # CabinRepository（入库、作答、错题、统计）、SessionStore
-│  │  │  │  └─ source/                  # QuestionBankConfig / QuestionBankValidator
+│  │  │  ├─ data/local/                 # Room 实体、DAO、数据库与类型转换
+│  │  │  ├─ data/repository/            # CabinRepository（Room 版）、SessionStore（SharedPreferences 版）
+│  │  │  ├─ data/source/AssetQuestionBankSource.kt
 │  │  │  ├─ di/AppContainer.kt          # 手动依赖容器
-│  │  │  ├─ domain/                     # 判分、考试规则与组卷算法（ExamModels、Grading）
-│  │  │  ├─ ui/
-│  │  │  │  ├─ components/              # 通用组件
-│  │  │  │  ├─ navigation/              # 路由与底部导航
-│  │  │  │  ├─ screens/                 # 首页、刷题设置/答题、错题本、模考设置/答题/结果、启动页
-│  │  │  │  └─ theme/                   # 柠檬系配色与字体
+│  │  │  ├─ ui/components/PlatformBackHandler.kt  # 系统返回键（Android 实现）
+│  │  │  ├─ ui/CabinViewModelFactory.kt
 │  │  │  ├─ MainActivity.kt
 │  │  │  └─ NurseCabinApplication.kt
 │  │  └─ res/                           # 图标、主题、字符串
 │  └─ src/test/                         # 题库契约、校验器、判分、模考与练习会话测试
+├─ desktop/                             # Windows 桌面端（Compose Multiplatform）
+│  ├─ src/main/kotlin/.../
+│  │  ├─ Main.kt                        # 桌面窗口入口
+│  │  ├─ data/local/Models.kt           # 无 Room 注解的题目/进度模型
+│  │  ├─ data/repository/               # CabinRepository（内存 + JSON 文件）、SessionStore
+│  │  ├─ data/source/ClasspathQuestionBankSource.kt
+│  │  ├─ di/AppContainer.kt             # 数据目录定位（%APPDATA%\LemonNurseCabin）
+│  │  └─ ui/components/PlatformBackHandler.kt  # 空实现（桌面无系统返回键）
+│  ├─ src/main/resources/               # icon.ico、app-icon.png
+│  └─ src/test/                         # 题库加载、统计、错题本、断点持久化测试
 ├─ gradle/libs.versions.toml            # 版本目录
-├─ .github/workflows/release.yml        # 推送 tag 自动构建并发布 APK
+├─ .github/workflows/release.yml        # 推送 tag 自动构建并发布 APK + Windows 安装包
 └─ .gitlab-ci.yml                       # 已有的 GitLab CI（单测 + lint + debug 包）
 ```
 
-架构采用 MVVM：
+架构采用 MVVM，双端只有数据层实现不同：
 
 ```text
-UI（Compose Screen） -> ViewModel（CabinViewModel） -> Repository（CabinRepository） -> Room DB
+UI（shared Compose Screen） -> ViewModel（shared CabinViewModel） -> Repository
+   ├─ Android：Room + SharedPreferences
+   └─ Windows：内存状态 + 本地 JSON 文件（progress.json / sessions.json）
 ```
 
 ---
@@ -305,6 +348,7 @@ UI（Compose Screen） -> ViewModel（CabinViewModel） -> Repository（CabinRep
 - Android Studio 最新稳定版（或命令行 Gradle）
 - JDK 17 及以上（CI 使用 21）
 - Android SDK 35（`compileSdk 35`，`minSdk 26`，`targetSdk 34`）
+- 仅构建 Windows 安装包时另需：Windows 10/11 64 位 + WiX Toolset 3.x（`jpackage` 生成 MSI 所需）
 
 ### 克隆与构建
 
@@ -330,27 +374,53 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试：
+运行单元测试（Android 37 项 + 桌面端 4 项）：
 
 ```bash
-./gradlew :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest :desktop:test
 ```
 
-### 自动构建 APK（GitHub Actions）
+### 构建与运行 Windows 桌面版
+
+桌面版入口在 `desktop/` 模块，直接复用 `shared/` 下的共享源码。开发时可直接用 Gradle 启动预览：
+
+```bash
+./gradlew :desktop:run
+```
+
+打包 Windows 安装包（**必须在 Windows 主机上执行**，`jpackage` 不支持交叉编译）：
+
+```powershell
+# 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.6.0
+```
+
+产物位置：
+
+- 免安装应用镜像：`desktop\build\compose\binaries\main-release\app\LemonNurseCabin\`
+- MSI 安装包：`desktop\build\compose\binaries\main-release\msi\LemonNurseCabin-<版本>.msi`
+
+本地调试时可用 `-Dlemonnursecabin.dataDir=<目录>` 覆盖学习数据目录（默认 `%APPDATA%\LemonNurseCabin`）。
+
+### 自动构建 APK 与 Windows 安装包（GitHub Actions）
 
 推送形如 `v1.0.0` 的 tag 时，`.github/workflows/release.yml` 会自动：
 
-1. 运行单元测试；
-2. 构建 release APK：仓库配置了 `NURSE_KEYSTORE_BASE64` / `NURSE_KEYSTORE_PASSWORD` / `NURSE_KEY_ALIAS` / `NURSE_KEY_PASSWORD`
+1. 运行单元测试（Android 端 + 桌面端）；
+2. 在 `ubuntu-24.04` 上构建 release APK：仓库配置了 `NURSE_KEYSTORE_BASE64` / `NURSE_KEYSTORE_PASSWORD` / `NURSE_KEY_ALIAS` / `NURSE_KEY_PASSWORD`
    四个 Secrets 时使用正式签名，否则回退 debug 签名（仅适合内部试用）；
-3. 创建 GitHub Release 并附上 `lemon-nurse-cabin-<版本>.apk` 与 `.sha256` 校验文件。
+3. 在 `windows-latest` 上构建 Windows 桌面版：`createReleaseDistributable` 生成免安装版并压缩为 zip，`packageReleaseMsi` 生成 MSI（未预装 WiX 3 时自动下载 WiX 3.14.1）；
+4. 汇总两端产物，生成 SHA-256 校验文件，并创建 GitHub Release：
+   - `lemon-nurse-cabin-<版本>.apk` / `.apk.sha256`
+   - `lemon-nurse-cabin-<版本>-windows-x64.msi` / `.msi.sha256`
+   - `lemon-nurse-cabin-<版本>-windows-x64-portable.zip` / `.zip.sha256`
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.6.0
+git push origin v1.6.0
 ```
 
-版本号由 tag 推导（`versionName` = tag 去掉前缀 `v`，`versionCode` = `major*1000000 + minor*10000 + patch*100`）。
+版本号由 tag 推导（`versionName` = tag 去掉前缀 `v`，`versionCode` = `major*1000000 + minor*10000 + patch*100`），Android 与 Windows 两端共用同一版本号。
 
 ---
 
@@ -362,10 +432,12 @@ git push origin v1.0.0
 | `minSdk` / `targetSdk` / `compileSdk` | `app/build.gradle.kts` | `26 / 34 / 35` |
 | 内置题库 | `app/src/main/assets/questions.json` | 4600 题，随 APK 打包 |
 | 题库版本 | `QuestionBankSource.kt` → `QuestionBankConfig.VERSION` | 当前 `2.0.0`；变更才触发重新入库 |
-| 本地数据库 | Room（`lemon_nurse_cabin.db`） | 题目、作答记录、错题、会话快照 |
-| 练习会话 | SharedPreferences（`SessionStore`） | 未完成的练习/考试状态，用于断点续练 |
-| 网络权限 | 无 | 应用不申请任何网络权限，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / tag | 当前 `1.5.0`（tag `v1.5.0`）；CI 构建时由 tag 覆盖 |
+| 本地数据库 | Android：Room（`lemon_nurse_cabin.db`） | 题目、作答记录、错题、会话快照 |
+| 练习会话 | Android：SharedPreferences（`SessionStore`） | 未完成的练习/考试状态，用于断点续练 |
+| 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
+| 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
+| 网络权限 | 无 | 双端均不联网，纯离线 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.6.0`（tag `v1.6.0`）；CI 构建时由 tag 覆盖 |
 
 ---
 

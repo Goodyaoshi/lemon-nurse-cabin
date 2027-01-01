@@ -13,7 +13,7 @@ plugins {
  */
 val nurseVersionName = (findProperty("nurseVersionName") as String?)
     ?.takeIf { it.isNotBlank() }
-    ?: "1.0.0"
+    ?: "1.6.0"
 
 val nurseVersionCode: Int = (findProperty("nurseVersionCode") as String?)?.toIntOrNull()
     ?: run {
@@ -26,6 +26,13 @@ val nurseVersionCode: Int = (findProperty("nurseVersionCode") as String?)?.toInt
 android {
     namespace = "io.github.goodyaoshi.lemonnursecabin"
     compileSdk = 35
+
+    sourceSets {
+        getByName("main") {
+            // 跨平台共享源码（模型 / 领域逻辑 / ViewModel / Compose 界面），与 desktop 模块共用同一份文件。
+            java.srcDir("../shared/src/main/kotlin")
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.goodyaoshi.lemonnursecabin"
