@@ -214,6 +214,15 @@ jobs:
         run: |
           .\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi --no-daemon --console=plain -PnurseVersionName="${{ steps.version.outputs.name }}"
 
+      - name: Show packaging logs on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "desktop\build\compose\logs" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "===== $($_.FullName) ====="
+            Get-Content $_.FullName -TotalCount 120
+          }
+
       - name: Collect Windows artifacts and checksums
         shell: pwsh
         run: |
