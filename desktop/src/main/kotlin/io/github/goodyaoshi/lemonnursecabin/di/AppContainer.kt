@@ -11,7 +11,7 @@ import java.io.File
  * - 其他系统: ~/.lemon-nurse-cabin
  * 可通过 JVM 参数 -Dlemonnursecabin.dataDir=<目录> 覆盖（便于测试与便携使用）。
  */
-class AppContainer(dataDir: File = defaultDataDir()) {
+class AppContainer(val dataDir: File = defaultDataDir()) {
     private val sessionStore = SessionStore(dataDir)
 
     val repository: CabinRepository = CabinRepository(

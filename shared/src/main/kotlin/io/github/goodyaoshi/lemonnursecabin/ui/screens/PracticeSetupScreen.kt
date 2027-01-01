@@ -52,6 +52,8 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.LocalWindowLayout
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.WindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SectionHeader
@@ -90,31 +92,9 @@ fun PracticeSetupScreen(
         add(mode.label)
     }.joinToString(" · ")
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 20.dp)
-    ) {
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "刷题",
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "选好科目和题型，把今天的练习安排上",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    val expanded = LocalWindowLayout.current == WindowLayout.Expanded
 
-        if (savedSession != null) {
-            Spacer(Modifier.height(18.dp))
-            ResumeSessionBanner(savedSession = savedSession, onResume = onResumeSaved)
-        }
-
-        Spacer(Modifier.height(24.dp))
+    val subjectSection: @Composable () -> Unit = {
         SectionHeader(title = "选择科目")
         Spacer(Modifier.height(12.dp))
         FlowRow(
@@ -129,8 +109,9 @@ fun PracticeSetupScreen(
                 )
             }
         }
+    }
 
-        Spacer(Modifier.height(24.dp))
+    val typeSection: @Composable () -> Unit = {
         SectionHeader(title = "选择题型")
         Spacer(Modifier.height(12.dp))
         FlowRow(
@@ -150,8 +131,9 @@ fun PracticeSetupScreen(
                 )
             }
         }
+    }
 
-        Spacer(Modifier.height(24.dp))
+    val modeSection: @Composable () -> Unit = {
         SectionHeader(title = "练习方式", subtitle = "顺序巩固或随机自测，按状态自由切换")
         Spacer(Modifier.height(12.dp))
         Row(
@@ -175,8 +157,9 @@ fun PracticeSetupScreen(
                 onClick = { modeName = PracticeMode.RANDOM.name }
             )
         }
+    }
 
-        Spacer(Modifier.height(22.dp))
+    val summaryCard: @Composable () -> Unit = {
         CabinCard(contentPadding = PaddingValues(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -235,8 +218,9 @@ fun PracticeSetupScreen(
                 )
             }
         }
+    }
 
-        Spacer(Modifier.height(16.dp))
+    val startSection: @Composable () -> Unit = {
         PrimaryActionButton(
             text = if (availableCount == 0) {
                 "当前组合暂无题目"
@@ -254,6 +238,65 @@ fun PracticeSetupScreen(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "刷题",
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "选好科目和题型，把今天的练习安排上",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (savedSession != null) {
+            Spacer(Modifier.height(18.dp))
+            ResumeSessionBanner(savedSession = savedSession, onResume = onResumeSaved)
+        }
+
+        if (expanded) {
+            Spacer(Modifier.height(24.dp))
+            // 宽屏双列：左列选范围，右列实时看题量并开始练习。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1.1f)) {
+                    subjectSection()
+                    Spacer(Modifier.height(24.dp))
+                    typeSection()
+                    Spacer(Modifier.height(24.dp))
+                    modeSection()
+                }
+                Column(modifier = Modifier.weight(0.9f)) {
+                    summaryCard()
+                    Spacer(Modifier.height(16.dp))
+                    startSection()
+                }
+            }
+        } else {
+            Spacer(Modifier.height(24.dp))
+            subjectSection()
+            Spacer(Modifier.height(24.dp))
+            typeSection()
+            Spacer(Modifier.height(24.dp))
+            modeSection()
+            Spacer(Modifier.height(22.dp))
+            summaryCard()
+            Spacer(Modifier.height(16.dp))
+            startSection()
+        }
         Spacer(Modifier.height(28.dp))
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -52,6 +54,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.goodyaoshi.lemonnursecabin.ui.CabinViewModel
 import io.github.goodyaoshi.lemonnursecabin.ui.StartupState
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.AdaptiveContent
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.AdaptiveWidths
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.ProvideWindowLayout
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.WindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.ExamResultScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.ExamSessionScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.ExamSetupScreen
@@ -62,6 +68,7 @@ import io.github.goodyaoshi.lemonnursecabin.ui.screens.StartupErrorScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.StartupLoadingScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.WrongBookScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
+import io.github.goodyaoshi.lemonnursecabin.ui.theme.LeafGreenDark
 import kotlinx.coroutines.flow.collectLatest
 
 private data class BottomTab(
@@ -139,168 +146,202 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (showBottomBar) {
-                CabinBottomBar(
-                    currentRoute = currentRoute,
-                    onSelect = ::navigateToTab
-                )
+    // 按窗口宽度切换导航形态：手机竖屏用底部导航；桌面宽屏（或平板横屏）改用左侧导航，
+    // 把横向空间留给内容，页面内部再按窗口宽度启用双列排版。
+    ProvideWindowLayout { layout ->
+        val useSideNav = showBottomBar && layout != WindowLayout.Compact
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (showBottomBar && !useSideNav) {
+                    CabinBottomBar(
+                        currentRoute = currentRoute,
+                        onSelect = ::navigateToTab
+                    )
+                }
+            },
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface
+                    )
+                }
             }
-        },
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface
-                )
-            }
-        }
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = Routes.HOME,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            composable(Routes.HOME) {
-                HomeScreen(
-                    stats = stats,
-                    savedSession = savedSession,
-                    onContinuePractice = {
-                        if (viewModel.resumePractice()) {
-                            navController.navigate(Routes.PRACTICE_SESSION)
-                        } else {
-                            navigateToTab(Routes.PRACTICE)
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useSideNav) {
+                    CabinSideNav(
+                        currentRoute = currentRoute,
+                        onSelect = ::navigateToTab
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = Routes.HOME,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        composable(Routes.HOME) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Home) {
+                                HomeScreen(
+                                    stats = stats,
+                                    savedSession = savedSession,
+                                    onContinuePractice = {
+                                        if (viewModel.resumePractice()) {
+                                            navController.navigate(Routes.PRACTICE_SESSION)
+                                        } else {
+                                            navigateToTab(Routes.PRACTICE)
+                                        }
+                                    },
+                                    onStartPractice = { navigateToTab(Routes.PRACTICE) }
+                                )
+                            }
                         }
-                    },
-                    onStartPractice = { navigateToTab(Routes.PRACTICE) }
-                )
-            }
 
-            composable(Routes.PRACTICE) {
-                PracticeSetupScreen(
-                    questions = questions,
-                    savedSession = savedSession,
-                    onResumeSaved = {
-                        if (viewModel.resumePractice()) {
-                            navController.navigate(Routes.PRACTICE_SESSION)
+                        composable(Routes.PRACTICE) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Listing) {
+                                PracticeSetupScreen(
+                                    questions = questions,
+                                    savedSession = savedSession,
+                                    onResumeSaved = {
+                                        if (viewModel.resumePractice()) {
+                                            navController.navigate(Routes.PRACTICE_SESSION)
+                                        }
+                                    },
+                                    onStart = { subjectFilter, typeFilter, mode ->
+                                        if (viewModel.startPractice(subjectFilter, typeFilter, mode)) {
+                                            navController.navigate(Routes.PRACTICE_SESSION)
+                                        }
+                                    }
+                                )
+                            }
                         }
-                    },
-                    onStart = { subjectFilter, typeFilter, mode ->
-                        if (viewModel.startPractice(subjectFilter, typeFilter, mode)) {
-                            navController.navigate(Routes.PRACTICE_SESSION)
-                        }
-                    }
-                )
-            }
 
-            composable(Routes.WRONG_BOOK) {
-                WrongBookScreen(
-                    wrongItems = wrongItems,
-                    wrongSubjectCounts = wrongSubjectCounts,
-                    onRetry = { subjectFilter ->
-                        if (viewModel.startWrongRetry(subjectFilter)) {
-                            navController.navigate(Routes.PRACTICE_SESSION)
+                        composable(Routes.WRONG_BOOK) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Listing) {
+                                WrongBookScreen(
+                                    wrongItems = wrongItems,
+                                    wrongSubjectCounts = wrongSubjectCounts,
+                                    onRetry = { subjectFilter ->
+                                        if (viewModel.startWrongRetry(subjectFilter)) {
+                                            navController.navigate(Routes.PRACTICE_SESSION)
+                                        }
+                                    },
+                                    onMastered = viewModel::markMastered
+                                )
+                            }
                         }
-                    },
-                    onMastered = viewModel::markMastered
-                )
-            }
 
-            composable(Routes.EXAM) {
-                ExamSetupScreen(
-                    preview = examState.preview,
-                    lastResult = examState.lastResult,
-                    savedExam = savedExamSession,
-                    onStart = {
-                        if (viewModel.startExam()) {
-                            navController.navigate(Routes.EXAM_SESSION)
+                        composable(Routes.EXAM) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Listing) {
+                                ExamSetupScreen(
+                                    preview = examState.preview,
+                                    lastResult = examState.lastResult,
+                                    savedExam = savedExamSession,
+                                    onStart = {
+                                        if (viewModel.startExam()) {
+                                            navController.navigate(Routes.EXAM_SESSION)
+                                        }
+                                    },
+                                    onViewLastResult = {
+                                        if (viewModel.openLastExamResult()) {
+                                            navController.navigate(Routes.EXAM_RESULT)
+                                        }
+                                    },
+                                    onDiscardSavedExam = viewModel::discardSavedExam
+                                )
+                            }
                         }
-                    },
-                    onViewLastResult = {
-                        if (viewModel.openLastExamResult()) {
-                            navController.navigate(Routes.EXAM_RESULT)
-                        }
-                    },
-                    onDiscardSavedExam = viewModel::discardSavedExam
-                )
-            }
 
-            composable(Routes.EXAM_SESSION) {
-                ExamSessionScreen(
-                    state = examState,
-                    onSelectAnswer = viewModel::selectExamAnswer,
-                    onPrevious = viewModel::previousExamQuestion,
-                    onNext = viewModel::nextExamQuestion,
-                    onGoTo = viewModel::goToExamQuestion,
-                    onRequestSubmit = viewModel::requestSubmitExam,
-                    onCancelSubmit = viewModel::cancelSubmitExam,
-                    onConfirmSubmit = { viewModel.submitExam() },
-                    onPause = viewModel::pauseExam,
-                    onResume = viewModel::resumeExam,
-                    onPauseAndLeave = {
-                        viewModel.pauseExam()
-                        navController.popBackStack()
-                    },
-                    onRequestExit = viewModel::requestExitExam,
-                    onCancelExit = viewModel::cancelExitExam,
-                    onAbandon = {
-                        viewModel.abandonExam()
-                        navController.popBackStack()
-                    },
-                    onSubmitted = {
-                        if (navController.currentDestination?.route == Routes.EXAM_SESSION) {
-                            navController.navigate(Routes.EXAM_RESULT) {
-                                popUpTo(Routes.EXAM_SESSION) { inclusive = true }
+                        composable(Routes.EXAM_SESSION) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Session) {
+                                ExamSessionScreen(
+                                    state = examState,
+                                    onSelectAnswer = viewModel::selectExamAnswer,
+                                    onPrevious = viewModel::previousExamQuestion,
+                                    onNext = viewModel::nextExamQuestion,
+                                    onGoTo = viewModel::goToExamQuestion,
+                                    onRequestSubmit = viewModel::requestSubmitExam,
+                                    onCancelSubmit = viewModel::cancelSubmitExam,
+                                    onConfirmSubmit = { viewModel.submitExam() },
+                                    onPause = viewModel::pauseExam,
+                                    onResume = viewModel::resumeExam,
+                                    onPauseAndLeave = {
+                                        viewModel.pauseExam()
+                                        navController.popBackStack()
+                                    },
+                                    onRequestExit = viewModel::requestExitExam,
+                                    onCancelExit = viewModel::cancelExitExam,
+                                    onAbandon = {
+                                        viewModel.abandonExam()
+                                        navController.popBackStack()
+                                    },
+                                    onSubmitted = {
+                                        if (navController.currentDestination?.route == Routes.EXAM_SESSION) {
+                                            navController.navigate(Routes.EXAM_RESULT) {
+                                                popUpTo(Routes.EXAM_SESSION) { inclusive = true }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
+                        composable(Routes.EXAM_RESULT) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Listing) {
+                                ExamResultScreen(
+                                    result = examState.result,
+                                    showWrongOnly = examState.showWrongOnly,
+                                    showLeaveConfirm = examState.showLeaveConfirm,
+                                    onSelfAssess = viewModel::assessExamSubjective,
+                                    onFilterChange = viewModel::setExamResultFilter,
+                                    onFinish = {
+                                        if (viewModel.finishExamResult()) {
+                                            navController.popBackStack()
+                                        }
+                                    },
+                                    onConfirmLeave = {
+                                        viewModel.confirmLeaveExamResult()
+                                        navController.popBackStack()
+                                    },
+                                    onDismissLeave = viewModel::dismissLeaveConfirm
+                                )
+                            }
+                        }
+
+                        composable(Routes.PRACTICE_SESSION) {
+                            AdaptiveContent(maxWidth = AdaptiveWidths.Session) {
+                                PracticeSessionScreen(
+                                    state = practiceState,
+                                    onBack = { navController.popBackStack() },
+                                    onExit = { navController.popBackStack() },
+                                    onAgain = viewModel::practiceAgain,
+                                    onSubmitObjective = viewModel::submitPracticeObjective,
+                                    onSelfAssess = viewModel::selfAssessPractice,
+                                    onPrevious = viewModel::practicePrevious,
+                                    onNext = viewModel::practiceNext,
+                                    onRestoreIfNeeded = viewModel::resumePractice,
+                                    pendingMasteredQuestionId = pendingMasteredQuestionId,
+                                    onConfirmMastered = viewModel::confirmRemoveMastered,
+                                    onDismissMasteredPrompt = viewModel::dismissMasteredPrompt
+                                )
                             }
                         }
                     }
-                )
+                }
             }
-
-            composable(Routes.EXAM_RESULT) {
-                ExamResultScreen(
-                    result = examState.result,
-                    showWrongOnly = examState.showWrongOnly,
-                    showLeaveConfirm = examState.showLeaveConfirm,
-                    onSelfAssess = viewModel::assessExamSubjective,
-                    onFilterChange = viewModel::setExamResultFilter,
-                    onFinish = {
-                        if (viewModel.finishExamResult()) {
-                            navController.popBackStack()
-                        }
-                    },
-                    onConfirmLeave = {
-                        viewModel.confirmLeaveExamResult()
-                        navController.popBackStack()
-                    },
-                    onDismissLeave = viewModel::dismissLeaveConfirm
-                )
-            }
-
-            composable(Routes.PRACTICE_SESSION) {
-                PracticeSessionScreen(
-                    state = practiceState,
-                    onBack = { navController.popBackStack() },
-                    onExit = { navController.popBackStack() },
-                    onAgain = viewModel::practiceAgain,
-                    onSubmitObjective = viewModel::submitPracticeObjective,
-                    onSelfAssess = viewModel::selfAssessPractice,
-                    onPrevious = viewModel::practicePrevious,
-                    onNext = viewModel::practiceNext,
-                    onRestoreIfNeeded = viewModel::resumePractice,
-                    pendingMasteredQuestionId = pendingMasteredQuestionId,
-                    onConfirmMastered = viewModel::confirmRemoveMastered,
-                    onDismissMasteredPrompt = viewModel::dismissMasteredPrompt
-                )
-            }
-
         }
     }
 }
@@ -362,6 +403,103 @@ private fun CabinBottomBar(
                         maxLines = 1
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 宽屏（桌面 / 平板横屏）下的左侧导航栏：与底部导航使用同一组入口，纵向排列。 */
+@Composable
+private fun CabinSideNav(
+    currentRoute: String?,
+    onSelect: (String) -> Unit
+) {
+    val extra = CabinTheme.colors
+    Surface(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(116.dp),
+        color = extra.paper,
+        shadowElevation = 10.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 12.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(extra.lemon),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "柠",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = LeafGreenDark,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "护考小屋",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Text(
+                text = "专升本备考",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(30.dp))
+
+            bottomTabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { onSelect(tab.route) }
+                        .background(if (selected) extra.lemonSoft.copy(alpha = 0.55f) else Color.Transparent)
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(52.dp)
+                            .height(32.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) extra.lemonSoft else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (selected) extra.onLemonSoft else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }

@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +56,8 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.LocalWindowLayout
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.WindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinFilterChip
 import io.github.goodyaoshi.lemonnursecabin.ui.components.EmptyStateCard
@@ -316,19 +321,41 @@ fun WrongBookScreen(
             )
             Spacer(Modifier.height(10.dp))
 
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(items = filteredItems, key = { it.question.id }) { item ->
-                    WrongQuestionCard(
-                        item = item,
-                        onOpen = { selectedItem = item },
-                        onMastered = { onMastered(item.question.id) }
-                    )
+            val expanded = LocalWindowLayout.current == WindowLayout.Expanded
+            if (expanded) {
+                // 宽屏下错题卡片两列排布，减少纵向滚动。
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    gridItems(items = filteredItems, key = { it.question.id }) { item ->
+                        WrongQuestionCard(
+                            item = item,
+                            onOpen = { selectedItem = item },
+                            onMastered = { onMastered(item.question.id) }
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(items = filteredItems, key = { it.question.id }) { item ->
+                        WrongQuestionCard(
+                            item = item,
+                            onOpen = { selectedItem = item },
+                            onMastered = { onMastered(item.question.id) }
+                        )
+                    }
                 }
             }
         }

@@ -50,6 +50,8 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.SubjectProgress
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.LocalWindowLayout
+import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.WindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinProgressBar
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PillTag
@@ -65,11 +67,11 @@ fun HomeScreen(
     onContinuePractice: () -> Unit,
     onStartPractice: () -> Unit
 ) {
-    val extra = CabinTheme.colors
     val scrollState = rememberScrollState()
     val subjects = stats.subjects.ifEmpty {
         Subject.entries.map { SubjectProgress(it.label, 0, 0, 0, 0) }
     }
+    val expanded = LocalWindowLayout.current == WindowLayout.Expanded
 
     Column(
         modifier = Modifier
@@ -81,67 +83,101 @@ fun HomeScreen(
         HomeTopBar()
         Spacer(Modifier.height(18.dp))
 
-        HeroCard(
-            savedSession = savedSession,
-            onContinuePractice = onContinuePractice,
-            onStartPractice = onStartPractice
-        )
-
-        Spacer(Modifier.height(24.dp))
-        SectionHeader(title = "学习概览", subtitle = "每一步都算数，保持自己的节奏")
-        Spacer(Modifier.height(12.dp))
-        StatsGrid(stats = stats)
-        Spacer(Modifier.height(24.dp))
-
-        SectionHeader(title = "科目进度", subtitle = "三科并进，不留短板")
-        Spacer(Modifier.height(12.dp))
-        subjects.forEachIndexed { index, subject ->
-            SubjectProgressCard(progress = subject, accentIndex = index)
-            if (index != subjects.lastIndex) Spacer(Modifier.height(10.dp))
-        }
-
-        Spacer(Modifier.height(18.dp))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = extra.lemonSoft,
-            border = BorderStroke(1.dp, extra.lemon.copy(alpha = 0.35f))
-        ) {
+        if (expanded) {
+            // 宽屏双列：左列安排今日练习与学习概览，右列查看科目进度与提示。
             Row(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(extra.lemon),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lightbulb,
-                        contentDescription = null,
-                        tint = LeafGreenDark,
-                        modifier = Modifier.size(19.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    HeroCard(
+                        savedSession = savedSession,
+                        onContinuePractice = onContinuePractice,
+                        onStartPractice = onStartPractice
                     )
+                    Spacer(Modifier.height(24.dp))
+                    SectionHeader(title = "学习概览", subtitle = "每一步都算数，保持自己的节奏")
+                    Spacer(Modifier.height(12.dp))
+                    StatsGrid(stats = stats)
                 }
-                Column(modifier = Modifier.padding(start = 11.dp)) {
-                    Text(
-                        text = "小屋提示",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = extra.onLemonSoft
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "先理解，再记忆；错题及时回看，比盲目刷新题更有效。每天进步一点点，上岸就会近一点。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = extra.onLemonSoft.copy(alpha = 0.88f),
-                        lineHeight = 20.sp
-                    )
+                Column(modifier = Modifier.weight(1f)) {
+                    SectionHeader(title = "科目进度", subtitle = "三科并进，不留短板")
+                    Spacer(Modifier.height(12.dp))
+                    subjects.forEachIndexed { index, subject ->
+                        SubjectProgressCard(progress = subject, accentIndex = index)
+                        if (index != subjects.lastIndex) Spacer(Modifier.height(10.dp))
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    HomeTipCard()
                 }
             }
+        } else {
+            HeroCard(
+                savedSession = savedSession,
+                onContinuePractice = onContinuePractice,
+                onStartPractice = onStartPractice
+            )
+            Spacer(Modifier.height(24.dp))
+            SectionHeader(title = "学习概览", subtitle = "每一步都算数，保持自己的节奏")
+            Spacer(Modifier.height(12.dp))
+            StatsGrid(stats = stats)
+            Spacer(Modifier.height(24.dp))
+            SectionHeader(title = "科目进度", subtitle = "三科并进，不留短板")
+            Spacer(Modifier.height(12.dp))
+            subjects.forEachIndexed { index, subject ->
+                SubjectProgressCard(progress = subject, accentIndex = index)
+                if (index != subjects.lastIndex) Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            HomeTipCard()
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+@Composable
+private fun HomeTipCard() {
+    val extra = CabinTheme.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = extra.lemonSoft,
+        border = BorderStroke(1.dp, extra.lemon.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(extra.lemon),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lightbulb,
+                    contentDescription = null,
+                    tint = LeafGreenDark,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Column(modifier = Modifier.padding(start = 11.dp)) {
+                Text(
+                    text = "小屋提示",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = extra.onLemonSoft
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "先理解，再记忆；错题及时回看，比盲目刷新题更有效。每天进步一点点，上岸就会近一点。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extra.onLemonSoft.copy(alpha = 0.88f),
+                    lineHeight = 20.sp
+                )
+            }
+        }
     }
 }
 

@@ -70,7 +70,8 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 | 推荐安装包 | `lemon-nurse-cabin-<版本>-windows-x64.msi`：双击安装，自带精简 JRE，按当前用户安装无需管理员权限，带开始菜单与桌面快捷方式（安装包元数据与快捷方式名为 ASCII `LemonNurseCabin`，应用界面为中文） |
 | 免安装版 | `lemon-nurse-cabin-<版本>-windows-x64-portable.zip`：解压后运行 `LemonNurseCabin\LemonNurseCabin.exe` |
 | 学习数据 | `%APPDATA%\LemonNurseCabin\`：`progress.json`（作答进度与错题）、`sessions.json`（练习/考试断点） |
-| 窗口 | 默认 480×920 的手机竖屏比例，可自由缩放（最小 380×640），适合挂在屏幕一侧利用碎片时间刷题 |
+| 窗口 | 默认 1200×820 的宽屏窗口，可自由缩放（最小 440×640）；关闭时会记住窗口大小，下次按上次尺寸打开 |
+| 自适应布局 | 窗口宽度 ≥ 900dp 时切换为左侧导航 + 首页/刷题设置/模考设置双列 + 错题本两列 + 答题页居中限宽；600–900dp 侧边导航单列居中；窄于 600dp（或把窗口拖窄）自动回到手机版的底部导航与单列排版 |
 | 离线 | 与 Android 端一致，内置 4600 题，不联网、不申请任何权限 |
 
 > 卸载或删除 `%APPDATA%\LemonNurseCabin` 会清空学习记录，备考期间请保留该目录；覆盖安装新版本会保留数据。
@@ -298,9 +299,10 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 │  ├─ data/source/QuestionBankSource.kt # 题库来源接口、配置与校验器（双端共享）
 │  ├─ domain/                           # 判分、考试规则与组卷算法（ExamModels、Grading）
 │  └─ ui/
+│     ├─ adaptive/Adaptive.kt           # 窗口宽度档位与居中限宽容器（双端共用）
 │     ├─ CabinViewModel.kt / CabinUiState.kt   # 共享 ViewModel 与界面状态
 │     ├─ components/                    # 通用组件、滑动翻题手势、返回键封装
-│     ├─ navigation/                    # 路由与底部导航
+│     ├─ navigation/                    # 路由、底部导航与宽屏侧边导航
 │     ├─ screens/                       # 首页、刷题设置/答题、错题本、模考设置/答题/结果、启动页
 │     └─ theme/                         # 柠檬系配色与字体
 ├─ app/                                 # Android 端
@@ -319,14 +321,15 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 │  └─ src/test/                         # 题库契约、校验器、判分、模考与练习会话测试
 ├─ desktop/                             # Windows 桌面端（Compose Multiplatform）
 │  ├─ src/main/kotlin/.../
-│  │  ├─ Main.kt                        # 桌面窗口入口
+│  │  ├─ Main.kt                        # 桌面窗口入口（默认宽屏，关闭时记住窗口大小）
+│  │  ├─ DesktopWindowPrefs.kt          # 窗口尺寸记忆（window.properties）
 │  │  ├─ data/local/Models.kt           # 无 Room 注解的题目/进度模型
 │  │  ├─ data/repository/               # CabinRepository（内存 + JSON 文件）、SessionStore
 │  │  ├─ data/source/ClasspathQuestionBankSource.kt
 │  │  ├─ di/AppContainer.kt             # 数据目录定位（%APPDATA%\LemonNurseCabin）
 │  │  └─ ui/components/PlatformBackHandler.kt  # 空实现（桌面无系统返回键）
 │  ├─ src/main/resources/               # icon.ico、app-icon.png
-│  └─ src/test/                         # 题库加载、统计、错题本、断点持久化测试
+│  └─ src/test/                         # 题库加载、统计、错题本、断点持久化、自适应档位与窗口尺寸记忆测试
 ├─ gradle/libs.versions.toml            # 版本目录
 ├─ .github/workflows/release.yml        # 推送 tag 自动构建并发布 APK + Windows 安装包
 └─ .gitlab-ci.yml                       # 已有的 GitLab CI（单测 + lint + debug 包）
@@ -375,7 +378,7 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试（Android 37 项 + 桌面端 4 项）：
+运行单元测试（Android 37 项 + 桌面端 6 项）：
 
 ```bash
 ./gradlew :app:testDebugUnitTest :desktop:test
@@ -393,7 +396,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.6.0
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.7.0
 ```
 
 产物位置：
@@ -438,7 +441,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.6.0`（tag `v1.6.0`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.7.0`（tag `v1.7.0`）；CI 构建时由 tag 覆盖 |
 
 ---
 
