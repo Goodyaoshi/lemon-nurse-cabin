@@ -68,6 +68,8 @@ class CabinRepository(
 
     val savedSession: StateFlow<SavedPracticeSession?> = sessionStore.session
 
+    val savedExamSession: StateFlow<SavedExamSession?> = sessionStore.examSession
+
     /**
      * 首次启动（或题库版本升级）时，从题库来源解析、校验并写入 Room。
      * 第一版来源为 assets/questions.json，不提供导入入口。
@@ -168,6 +170,14 @@ class CabinRepository(
 
     fun clearPracticeSession() {
         sessionStore.clear()
+    }
+
+    fun saveExamSession(session: SavedExamSession) {
+        sessionStore.saveExam(session)
+    }
+
+    fun clearExamSession() {
+        sessionStore.clearExam()
     }
 
     private fun List<WrongQuestionWithQuestion>.toWrongItems(): List<WrongQuestionItem> =

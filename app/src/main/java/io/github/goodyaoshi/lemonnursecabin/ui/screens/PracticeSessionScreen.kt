@@ -68,6 +68,7 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.QuestionBadges
 import io.github.goodyaoshi.lemonnursecabin.ui.components.ReferenceAnswerCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SecondaryActionButton
+import io.github.goodyaoshi.lemonnursecabin.ui.components.horizontalSwipeNavigation
 import io.github.goodyaoshi.lemonnursecabin.ui.components.optionLetter
 import io.github.goodyaoshi.lemonnursecabin.ui.components.stripOptionPrefix
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
@@ -181,12 +182,22 @@ fun PracticeSessionScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "左滑上一题 · 右滑下一题",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+            )
         }
 
-        // 题目与作答区
+        // 题目与作答区：支持左右滑动自由翻题
         Column(
             modifier = Modifier
                 .weight(1f)
+                .horizontalSwipeNavigation(
+                    onSwipeLeft = onPrevious,
+                    onSwipeRight = { if (!state.isLastQuestion) onNext() }
+                )
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
         ) {
@@ -447,16 +458,12 @@ fun PracticeSessionScreen(
                     modifier = Modifier.weight(0.38f)
                 )
                 PrimaryActionButton(
-                    text = when {
-                        state.isLastQuestion -> "完成本轮"
-                        state.currentAnswered -> "下一题"
-                        else -> "作答后继续"
-                    },
+                    text = if (state.isLastQuestion) "完成本轮" else "下一题",
                     onClick = onNext,
-                    enabled = state.currentAnswered,
+                    enabled = true,
                     modifier = Modifier.weight(0.62f),
-                    leadingIcon = if (state.isLastQuestion && state.currentAnswered) Icons.Rounded.Flag else null,
-                    trailingIcon = if (!state.isLastQuestion && state.currentAnswered) {
+                    leadingIcon = if (state.isLastQuestion) Icons.Rounded.Flag else null,
+                    trailingIcon = if (!state.isLastQuestion) {
                         Icons.AutoMirrored.Rounded.ArrowForward
                     } else {
                         null

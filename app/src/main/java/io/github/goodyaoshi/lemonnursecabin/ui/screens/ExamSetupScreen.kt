@@ -22,10 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,11 +42,13 @@ import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamPreview
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamResult
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamSectionPlan
+import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.domain.passScoreFor
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PillTag
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SectionHeader
+import io.github.goodyaoshi.lemonnursecabin.ui.components.formatDurationText
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatPercent
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
 
@@ -52,8 +56,10 @@ import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
 fun ExamSetupScreen(
     preview: ExamPreview,
     lastResult: ExamResult?,
+    savedExam: SavedExamSession?,
     onStart: () -> Unit,
-    onViewLastResult: () -> Unit
+    onViewLastResult: () -> Unit,
+    onDiscardSavedExam: () -> Unit
 ) {
     val extra = CabinTheme.colors
     val scrollState = rememberScrollState()
@@ -134,6 +140,67 @@ fun ExamSetupScreen(
                         value = "${ExamConfig.PASS_SCORE}",
                         unit = "分",
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        if (savedExam != null) {
+            Spacer(Modifier.height(18.dp))
+            SectionHeader(title = "未完成的模拟考试", subtitle = "计时已暂停，答案与进度已保存在本机")
+            Spacer(Modifier.height(12.dp))
+            CabinCard(
+                onClick = onStart,
+                contentPadding = PaddingValues(17.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(extra.infoSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = extra.info,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 11.dp)
+                    ) {
+                        Text(
+                            text = "继续考试 · 已答 ${savedExam.answeredCount}/${savedExam.totalCount} 题",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "剩余 ${formatDurationText(savedExam.remainingSeconds)} · 第 ${savedExam.currentIndex + 1} 题",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = "继续",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                TextButton(
+                    onClick = onDiscardSavedExam,
+                    contentPadding = PaddingValues(horizontal = 0.dp)
+                ) {
+                    Text(
+                        text = "放弃这份试卷并重新组卷",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extra.danger
                     )
                 }
             }
@@ -360,11 +427,12 @@ fun ExamSetupScreen(
         Spacer(Modifier.height(12.dp))
         CabinCard(contentPadding = PaddingValues(17.dp)) {
             listOf(
-                "开考后立即计时，倒计时结束自动交卷。",
+                "开考后开始计时，倒计时结束自动交卷。",
+                "支持暂停：点顶部暂停按钮、切到后台或锁屏都会自动暂停计时，答案与进度保存在本机，下次可继续作答。",
                 "每科 50 道单选、10 道多选、30 道判断，三科合计 270 题 300 分。",
                 "单选与判断每题 1 分、多选每题 2 分，交卷后系统自动判分。",
                 "未作答题目按 0 分计，并自动收进错题本。",
-                "中途退出会放弃本次考试，不影响已保存的普通刷题与错题重练断点。"
+                "只有主动选择「放弃本次考试」或交卷才会结束本场考试，暂停不会丢失作答。"
             ).forEachIndexed { index, line ->
                 Row(
                     modifier = Modifier
@@ -392,13 +460,13 @@ fun ExamSetupScreen(
 
         Spacer(Modifier.height(20.dp))
         PrimaryActionButton(
-            text = if (preview.canStart) {
-                "开始模拟考试 · $actualTotalQuestions 题"
-            } else {
-                "题库暂无可用题目"
+            text = when {
+                savedExam != null -> "继续模拟考试 · 剩余 ${formatDurationText(savedExam.remainingSeconds)}"
+                preview.canStart -> "开始模拟考试 · $actualTotalQuestions 题"
+                else -> "题库暂无可用题目"
             },
             onClick = onStart,
-            enabled = preview.canStart,
+            enabled = preview.canStart || savedExam != null,
             modifier = Modifier.fillMaxWidth(),
             leadingIcon = Icons.Rounded.PlayArrow
         )

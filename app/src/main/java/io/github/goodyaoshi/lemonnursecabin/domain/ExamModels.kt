@@ -278,6 +278,27 @@ private fun interleaveQueues(queues: List<MutableList<QuestionEntity>>): Mutable
     return result
 }
 
+/**
+ * 用保存的题号与分值重建试卷（用于恢复暂停的模拟考试）。
+ * 任一题号在题库中已不存在时返回 null，表示断点失效，由调用方清理。
+ */
+fun rebuildExamPaper(
+    questions: List<QuestionEntity>,
+    questionIds: List<String>,
+    points: List<Int>
+): ExamPaper? {
+    if (questionIds.isEmpty()) return null
+    val byId = questions.associateBy { it.id }
+    val examQuestions = questionIds.mapIndexed { index, id ->
+        val question = byId[id] ?: return null
+        ExamQuestion(
+            question = question,
+            points = points.getOrElse(index) { 1 }.coerceAtLeast(1)
+        )
+    }
+    return ExamPaper(questions = examQuestions, sections = emptyList())
+}
+
 /** 交卷判分：客观题自动判分，主观题有答案待自评，未作答记为 UNANSWERED。 */
 fun gradeExam(
     paper: ExamPaper,

@@ -51,6 +51,7 @@ data class ExamUiState(
     val startedAtMillis: Long = 0L,
     val deadlineElapsedMillis: Long = 0L,
     val isActive: Boolean = false,
+    val isPaused: Boolean = false,
     val result: ExamResult? = null,
     val lastResult: ExamResult? = null,
     val showWrongOnly: Boolean = true,

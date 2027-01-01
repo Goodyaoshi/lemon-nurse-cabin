@@ -30,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,6 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -97,9 +101,22 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
     val wrongItems by viewModel.wrongItems.collectAsStateWithLifecycle()
     val wrongSubjectCounts by viewModel.wrongSubjectCounts.collectAsStateWithLifecycle()
     val savedSession by viewModel.savedSession.collectAsStateWithLifecycle()
+    val savedExamSession by viewModel.savedExamSession.collectAsStateWithLifecycle()
     val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
     val pendingMasteredQuestionId by viewModel.pendingMasteredQuestionId.collectAsStateWithLifecycle()
     val examState by viewModel.examState.collectAsStateWithLifecycle()
+
+    // 切到后台或锁屏时自动暂停考试计时，避免离开几分钟就被倒计时扣完而自动交卷。
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.pauseExamIfRunning()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collectLatest { message ->
@@ -200,6 +217,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                 ExamSetupScreen(
                     preview = examState.preview,
                     lastResult = examState.lastResult,
+                    savedExam = savedExamSession,
                     onStart = {
                         if (viewModel.startExam()) {
                             navController.navigate(Routes.EXAM_SESSION)
@@ -209,7 +227,8 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                         if (viewModel.openLastExamResult()) {
                             navController.navigate(Routes.EXAM_RESULT)
                         }
-                    }
+                    },
+                    onDiscardSavedExam = viewModel::discardSavedExam
                 )
             }
 
@@ -223,6 +242,12 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                     onRequestSubmit = viewModel::requestSubmitExam,
                     onCancelSubmit = viewModel::cancelSubmitExam,
                     onConfirmSubmit = { viewModel.submitExam() },
+                    onPause = viewModel::pauseExam,
+                    onResume = viewModel::resumeExam,
+                    onPauseAndLeave = {
+                        viewModel.pauseExam()
+                        navController.popBackStack()
+                    },
                     onRequestExit = viewModel::requestExitExam,
                     onCancelExit = viewModel::cancelExitExam,
                     onAbandon = {

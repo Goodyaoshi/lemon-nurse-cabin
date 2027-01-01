@@ -11,6 +11,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
 import io.github.goodyaoshi.lemonnursecabin.data.repository.CabinRepository
+import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
 import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
@@ -21,6 +22,7 @@ import io.github.goodyaoshi.lemonnursecabin.domain.finalizePendingAsWrong
 import io.github.goodyaoshi.lemonnursecabin.domain.gradeExam
 import io.github.goodyaoshi.lemonnursecabin.domain.planExamAnswerWrites
 import io.github.goodyaoshi.lemonnursecabin.domain.previewExam
+import io.github.goodyaoshi.lemonnursecabin.domain.rebuildExamPaper
 import io.github.goodyaoshi.lemonnursecabin.domain.remainingSeconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -71,6 +73,8 @@ class CabinViewModel(
 
     val savedSession: StateFlow<SavedPracticeSession?> = repository.savedSession
 
+    val savedExamSession: StateFlow<SavedExamSession?> = repository.savedExamSession
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -86,6 +90,7 @@ class CabinViewModel(
 
     private var initJob: Job? = null
     private var examTimerJob: Job? = null
+    private var examSessionRestored = false
     private val recordedExamQuestionIds = mutableSetOf<String>()
 
     init {
@@ -93,7 +98,39 @@ class CabinViewModel(
         viewModelScope.launch {
             questions.collect { list ->
                 _examState.update { state -> state.copy(preview = previewExam(list)) }
+                restoreSavedExamIfNeeded(list)
             }
+        }
+    }
+
+    /** 冷启动后把上次暂停的模拟考试恢复到内存（题号失效时清理断点）。 */
+    private fun restoreSavedExamIfNeeded(questions: List<QuestionEntity>) {
+        if (examSessionRestored || questions.isEmpty()) return
+        examSessionRestored = true
+        val saved = repository.savedExamSession.value ?: return
+        val current = _examState.value
+        if (current.isActive && current.paper != null) return
+        val paper = rebuildExamPaper(questions, saved.questionIds, saved.points)
+        if (paper == null) {
+            repository.clearExamSession()
+            return
+        }
+        val validIds = paper.questions.map { it.question.id }.toSet()
+        _examState.update { state ->
+            state.copy(
+                paper = paper,
+                currentIndex = saved.currentIndex.coerceIn(0, paper.questions.lastIndex),
+                answers = saved.answers.filterKeys { it in validIds },
+                remainingSeconds = saved.remainingSeconds.coerceAtLeast(0L),
+                startedAtMillis = saved.startedAtMillis,
+                deadlineElapsedMillis = 0L,
+                isActive = true,
+                isPaused = true,
+                result = null,
+                showSubmitConfirm = false,
+                showExitConfirm = false,
+                showLeaveConfirm = false
+            )
         }
     }
 
@@ -290,7 +327,7 @@ class CabinViewModel(
 
     fun practiceNext() {
         val state = _practiceState.value
-        if (state.currentQuestion == null || !state.currentAnswered) return
+        if (state.currentQuestion == null) return
         if (state.isLastQuestion) {
             repository.clearPracticeSession()
             _practiceState.value = state.copy(completed = true)
@@ -322,7 +359,11 @@ class CabinViewModel(
 
     fun startExam(): Boolean {
         val current = _examState.value
-        if (current.isActive && current.result == null && current.paper != null) return true
+        if (current.isActive && current.result == null && current.paper != null) {
+            // 已有未完成试卷（通常是暂停状态）：恢复计时后继续，而不是重新组卷。
+            resumeExam()
+            return true
+        }
         if (!current.preview.canStart) {
             postMessage("题库暂无可用题目，无法开始模拟考试")
             return false
@@ -334,6 +375,7 @@ class CabinViewModel(
         }
         recordedExamQuestionIds.clear()
         examTimerJob?.cancel()
+        repository.clearExamSession()
         val durationSeconds = ExamConfig.DURATION_MINUTES * 60L
         val nowElapsed = SystemClock.elapsedRealtime()
         _examState.update { state ->
@@ -345,6 +387,7 @@ class CabinViewModel(
                 startedAtMillis = System.currentTimeMillis(),
                 deadlineElapsedMillis = nowElapsed + durationSeconds * 1000L,
                 isActive = true,
+                isPaused = false,
                 result = null,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
@@ -353,6 +396,7 @@ class CabinViewModel(
             )
         }
         startExamTimer()
+        persistExamSession()
         return true
     }
 
@@ -362,6 +406,10 @@ class CabinViewModel(
             while (isActive) {
                 val state = _examState.value
                 if (!state.isActive || state.result != null || state.paper == null) break
+                if (state.isPaused) {
+                    delay(200L)
+                    continue
+                }
                 val remaining = remainingSeconds(
                     deadlineMillis = state.deadlineElapsedMillis,
                     nowMillis = SystemClock.elapsedRealtime()
@@ -376,6 +424,69 @@ class CabinViewModel(
         }
     }
 
+    /** 暂停考试：停止倒计时并把当前进度写入断点；暂停期间不会因超时自动交卷。 */
+    fun pauseExam() {
+        val state = _examState.value
+        if (!state.isActive || state.result != null || state.paper == null || state.isPaused) return
+        examTimerJob?.cancel()
+        val remaining = remainingSeconds(
+            deadlineMillis = state.deadlineElapsedMillis,
+            nowMillis = SystemClock.elapsedRealtime()
+        )
+        _examState.update {
+            it.copy(
+                isPaused = true,
+                remainingSeconds = remaining,
+                deadlineElapsedMillis = 0L,
+                showSubmitConfirm = false,
+                showExitConfirm = false
+            )
+        }
+        persistExamSession()
+    }
+
+    /** 切到后台或锁屏时自动暂停计时。 */
+    fun pauseExamIfRunning() {
+        pauseExam()
+    }
+
+    /** 从暂停状态继续考试：按剩余秒数重新计算截止时间并恢复倒计时。 */
+    fun resumeExam() {
+        val state = _examState.value
+        if (!state.isActive || state.result != null || state.paper == null || !state.isPaused) return
+        val remaining = state.remainingSeconds.coerceAtLeast(0L)
+        if (remaining <= 0L) {
+            submitExamInternal(autoSubmitted = true)
+            return
+        }
+        _examState.update {
+            it.copy(
+                isPaused = false,
+                remainingSeconds = remaining,
+                deadlineElapsedMillis = SystemClock.elapsedRealtime() + remaining * 1000L
+            )
+        }
+        startExamTimer()
+        persistExamSession()
+    }
+
+    /** 把当前考试状态（题号、分值、答案、当前题、剩余时间）写入断点。 */
+    private fun persistExamSession() {
+        val state = _examState.value
+        val paper = state.paper ?: return
+        if (!state.isActive || state.result != null) return
+        repository.saveExamSession(
+            SavedExamSession(
+                questionIds = paper.questions.map { it.question.id },
+                points = paper.questions.map { it.points },
+                answers = state.answers,
+                currentIndex = state.currentIndex,
+                remainingSeconds = state.remainingSeconds,
+                startedAtMillis = state.startedAtMillis
+            )
+        )
+    }
+
     fun selectExamAnswer(questionId: String, answer: String) {
         _examState.update { state ->
             if (!state.isActive || state.result != null) {
@@ -384,6 +495,7 @@ class CabinViewModel(
                 state.copy(answers = state.answers + (questionId to answer))
             }
         }
+        persistExamSession()
     }
 
     fun goToExamQuestion(index: Int) {
@@ -395,6 +507,7 @@ class CabinViewModel(
                 state.copy(currentIndex = index.coerceIn(0, lastIndex))
             }
         }
+        persistExamSession()
     }
 
     fun nextExamQuestion() {
@@ -438,6 +551,7 @@ class CabinViewModel(
         _examState.update {
             it.copy(
                 isActive = false,
+                isPaused = false,
                 remainingSeconds = 0L,
                 result = result,
                 lastResult = result,
@@ -448,6 +562,7 @@ class CabinViewModel(
             )
         }
         examTimerJob?.cancel()
+        repository.clearExamSession()
         persistExamWrites(result.items)
     }
 
@@ -461,10 +576,11 @@ class CabinViewModel(
         _examState.update { it.copy(showExitConfirm = false) }
     }
 
-    /** 退出并放弃本次考试；不触碰 SessionStore 中的普通刷题/错题重练断点。 */
+    /** 退出并放弃本次考试；只清理考试断点，不触碰普通刷题/错题重练断点。 */
     fun abandonExam() {
         examTimerJob?.cancel()
         recordedExamQuestionIds.clear()
+        repository.clearExamSession()
         _examState.update { state ->
             state.copy(
                 paper = null,
@@ -474,11 +590,21 @@ class CabinViewModel(
                 startedAtMillis = 0L,
                 deadlineElapsedMillis = 0L,
                 isActive = false,
+                isPaused = false,
                 result = null,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
                 showLeaveConfirm = false
             )
+        }
+    }
+
+    /** 放弃已保存的暂停考试断点，回到可重新组卷的状态。 */
+    fun discardSavedExam() {
+        if (_examState.value.isActive) {
+            abandonExam()
+        } else {
+            repository.clearExamSession()
         }
     }
 

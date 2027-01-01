@@ -7,6 +7,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionDto
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.toEntity
+import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamItemStatus
@@ -18,6 +19,7 @@ import io.github.goodyaoshi.lemonnursecabin.domain.finalizePendingAsWrong
 import io.github.goodyaoshi.lemonnursecabin.domain.gradeExam
 import io.github.goodyaoshi.lemonnursecabin.domain.planExamAnswerWrites
 import io.github.goodyaoshi.lemonnursecabin.domain.previewExam
+import io.github.goodyaoshi.lemonnursecabin.domain.rebuildExamPaper
 import io.github.goodyaoshi.lemonnursecabin.domain.remainingSeconds
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -589,6 +591,47 @@ class ExamTest {
         assertEquals(session, restored)
         assertEquals(PracticeMode.WRONG_RETRY, restored.mode)
         assertEquals(1, restored.currentIndex)
+    }
+
+    @Test
+    fun savedExamSession_roundTripsWithAnswersAndRemainingTime() {
+        val saved = SavedExamSession(
+            questionIds = listOf("q1", "q2", "q3"),
+            points = listOf(1, 2, 1),
+            answers = mapOf("q1" to "B", "q2" to "AC"),
+            currentIndex = 2,
+            remainingSeconds = 5_280L,
+            startedAtMillis = 1_700_000_000_000L
+        )
+        val restored = json.decodeFromString<SavedExamSession>(json.encodeToString(saved))
+
+        assertEquals(saved, restored)
+        assertEquals(3, restored.totalCount)
+        assertEquals(2, restored.answeredCount)
+        assertEquals(5_280L, restored.remainingSeconds)
+        assertEquals("AC", restored.answers["q2"])
+    }
+
+    @Test
+    fun rebuildExamPaper_restoresOrderPointsAndRejectsMissingQuestion() {
+        val q1 = question("q1", QuestionType.SINGLE, answer = "B")
+        val q2 = question("q2", QuestionType.MULTIPLE, answer = "AB")
+        val bank = listOf(q1, q2)
+
+        val paper = rebuildExamPaper(
+            questions = bank,
+            questionIds = listOf("q2", "q1"),
+            points = listOf(2, 1)
+        )
+        assertNotNull(paper)
+        assertEquals(listOf("q2", "q1"), paper!!.questions.map { it.question.id })
+        assertEquals(listOf(2, 1), paper.questions.map { it.points })
+        assertEquals(3, paper.totalScore)
+        assertEquals(3, paper.passScore)
+
+        // 题库升级后题号缺失：断点失效，交由调用方清理。
+        assertNull(rebuildExamPaper(bank, listOf("q1", "missing"), listOf(1, 1)))
+        assertNull(rebuildExamPaper(bank, emptyList(), emptyList()))
     }
 
     @Test

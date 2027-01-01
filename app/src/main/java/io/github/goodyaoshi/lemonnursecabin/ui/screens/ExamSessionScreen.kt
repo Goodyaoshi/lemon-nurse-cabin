@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
@@ -63,6 +66,7 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.OptionCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.QuestionBadges
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SecondaryActionButton
+import io.github.goodyaoshi.lemonnursecabin.ui.components.horizontalSwipeNavigation
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatDurationText
 import io.github.goodyaoshi.lemonnursecabin.ui.components.optionLetter
 import io.github.goodyaoshi.lemonnursecabin.ui.components.stripOptionPrefix
@@ -78,6 +82,9 @@ fun ExamSessionScreen(
     onRequestSubmit: () -> Unit,
     onCancelSubmit: () -> Unit,
     onConfirmSubmit: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onPauseAndLeave: () -> Unit,
     onRequestExit: () -> Unit,
     onCancelExit: () -> Unit,
     onAbandon: () -> Unit,
@@ -151,11 +158,21 @@ fun ExamSessionScreen(
         scrollState.scrollTo(0)
     }
 
-    BackHandler { onRequestExit() }
+    BackHandler {
+        if (state.isPaused) onPauseAndLeave() else onRequestExit()
+    }
 
     val type = QuestionType.fromCode(current.question.type)
-    val urgent = state.remainingSeconds <= URGENT_SECONDS
+    val urgent = !state.isPaused && state.remainingSeconds <= URGENT_SECONDS
 
+    if (state.isPaused) {
+        PausedExamContent(
+            state = state,
+            onResume = onResume,
+            onSubmit = onRequestSubmit,
+            onPauseAndLeave = onPauseAndLeave
+        )
+    } else {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -214,6 +231,12 @@ fun ExamSessionScreen(
                     )
                 }
             }
+            Spacer(Modifier.width(8.dp))
+            CircleIconButton(
+                icon = Icons.Rounded.Pause,
+                contentDescription = "暂停考试",
+                onClick = onPause
+            )
         }
 
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -240,6 +263,10 @@ fun ExamSessionScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
+                .horizontalSwipeNavigation(
+                    onSwipeLeft = onPrevious,
+                    onSwipeRight = { if (!state.isLastQuestion) onNext() }
+                )
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
         ) {
@@ -426,6 +453,7 @@ fun ExamSessionScreen(
             }
         }
     }
+    }
 
     if (showAnswerSheet) {
         AlertDialog(
@@ -593,37 +621,145 @@ fun ExamSessionScreen(
             shape = RoundedCornerShape(24.dp),
             title = {
                 Text(
-                    text = "退出考试？",
+                    text = "暂时离开考试？",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             },
             text = {
-                Text(
-                    text = "退出后本次考试的作答不会保存，且无法恢复。已保存的普通刷题/错题重练断点不受影响。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 22.sp
-                )
+                Column {
+                    Text(
+                        text = "已答 ${state.answeredCount}/${state.totalCount} 题。暂停后倒计时停止，答案、当前题号与剩余时间都会保存在本机，下次可接着作答。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 22.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onAbandon,
+                        contentPadding = PaddingValues(horizontal = 0.dp)
+                    ) {
+                        Text(
+                            text = "放弃本次考试（清空进度）",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = extra.danger
+                        )
+                    }
+                }
             },
             confirmButton = {
                 Button(
-                    onClick = onAbandon,
+                    onClick = onPauseAndLeave,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = extra.danger,
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
-                    Text("退出并放弃")
+                    Text("暂停并离开")
                 }
             },
             dismissButton = {
                 TextButton(onClick = onCancelExit) {
-                    Text("继续考试", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("继续答题", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun PausedExamContent(
+    state: ExamUiState,
+    onResume: () -> Unit,
+    onSubmit: () -> Unit,
+    onPauseAndLeave: () -> Unit
+) {
+    val extra = CabinTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(extra.lemonSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Pause,
+                    contentDescription = null,
+                    tint = extra.onLemonSoft,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "考试已暂停",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "倒计时已停止，切到后台或锁屏也不会扣时间。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(18.dp))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = extra.paper,
+                border = BorderStroke(1.dp, extra.cardBorder)
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 30.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = formatDurationText(state.remainingSeconds),
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "剩余时间",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "已答 ${state.answeredCount} / ${state.totalCount} 题 · 当前第 ${state.currentIndex + 1} 题",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(24.dp))
+            PrimaryActionButton(
+                text = "继续考试",
+                onClick = onResume,
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = Icons.Rounded.PlayArrow
+            )
+            Spacer(Modifier.height(10.dp))
+            SecondaryActionButton(
+                text = "交卷",
+                onClick = onSubmit,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onPauseAndLeave) {
+                Text("保存并返回", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

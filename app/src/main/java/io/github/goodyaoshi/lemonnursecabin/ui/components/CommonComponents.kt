@@ -3,6 +3,7 @@ package io.github.goodyaoshi.lemonnursecabin.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,12 +38,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +62,39 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 fun optionLetter(index: Int): String = ('A' + index).toString()
+
+/**
+ * 水平滑动翻题手势：手指向左滑触发 [onSwipeLeft]，向右滑触发 [onSwipeRight]。
+ * 位移超过阈值才生效，避免与纵向滚动和选项点击冲突；通过 rememberUpdatedState 保证回调不过期。
+ */
+@Composable
+fun Modifier.horizontalSwipeNavigation(
+    onSwipeLeft: () -> Unit,
+    onSwipeRight: () -> Unit,
+    thresholdDp: Dp = 72.dp
+): Modifier {
+    val currentLeft by rememberUpdatedState(onSwipeLeft)
+    val currentRight by rememberUpdatedState(onSwipeRight)
+    return pointerInput(Unit) {
+        var totalDrag = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { totalDrag = 0f },
+            onDragCancel = { totalDrag = 0f },
+            onDragEnd = {
+                val threshold = thresholdDp.toPx()
+                when {
+                    totalDrag <= -threshold -> currentLeft()
+                    totalDrag >= threshold -> currentRight()
+                }
+                totalDrag = 0f
+            },
+            onHorizontalDrag = { change, dragAmount ->
+                change.consume()
+                totalDrag += dragAmount
+            }
+        )
+    }
+}
 
 fun stripOptionPrefix(option: String, index: Int): String =
     option.trim().replaceFirst(Regex("^[A-Da-d][.．、]\\s*"), "").ifBlank {
