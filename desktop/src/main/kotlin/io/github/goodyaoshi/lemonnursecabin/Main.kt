@@ -22,7 +22,11 @@ fun main() = application {
     val appIcon = BitmapPainter(useResource("app-icon.png") { loadImageBitmap(it) })
 
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = {
+            // 直接关闭窗口也先把进行中的模考按当前剩余时间暂停并写入断点，下次打开可继续作答。
+            viewModel.pauseExamIfRunning()
+            exitApplication()
+        },
         title = "柠檬护理舱 · 护理学专升本",
         icon = appIcon,
         state = windowState
