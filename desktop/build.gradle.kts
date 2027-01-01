@@ -14,7 +14,7 @@ plugins {
  */
 val nurseVersionName = (findProperty("nurseVersionName") as String?)
     ?.takeIf { it.matches(Regex("^[0-9]+\\.[0-9]+\\.[0-9]+$")) }
-    ?: "1.7.0"
+    ?: "1.7.1"
 
 kotlin {
     compilerOptions {
@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 compose.desktop {

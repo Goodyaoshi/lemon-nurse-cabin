@@ -329,6 +329,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                     onExit = { navController.popBackStack() },
                                     onAgain = viewModel::practiceAgain,
                                     onSubmitObjective = viewModel::submitPracticeObjective,
+                                    onUpdateMultiSelection = viewModel::updatePracticeMultiSelection,
                                     onSelfAssess = viewModel::selfAssessPractice,
                                     onPrevious = viewModel::practicePrevious,
                                     onNext = viewModel::practiceNext,

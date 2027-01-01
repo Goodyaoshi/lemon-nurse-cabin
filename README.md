@@ -31,8 +31,11 @@
 - 📝 **即时判分与解析**：单选、判断点选即判并展开解析；多选题可反复勾选、点「确认答案」一次性判分。
 - 👆 **手势翻题**：答题区支持**左滑上一题、右滑下一题**，未作答也可自由翻看；底部按钮同样保留。
   Android 用手指滑动，Windows 桌面版用鼠标按住左右拖动即可（触摸屏同样支持）。
-- 💾 **断点续练**：练习进度自动保存，退出后回到首页点「继续刷题」接着上次的题继续。
-- 🃏 **答题卡**：随时查看本轮作答情况，跳题回到任意一题。
+- 👀 **回看不清空已答**：往回翻只改变当前查看的题目，已选选项、判分与解析都保留，不会要求重新作答；
+  进度条按「本轮已答」推进，不会因回看倒退；多选题未提交的勾选在翻走再翻回后也保留。
+- 💾 **断点续练**：练习进度与每题作答反馈一起自动保存，退出或重启后回到首页点「继续刷题」，
+  仍停留在本轮推进到的题目，往回翻看过的旧题解析不会丢失。
+- 🧭 **进度一目了然**：顶部显示当前题号、本轮已答 / 总题数与答对题数；回看已答题目时会提示「仅查看解析，不重新计分」。
 
 **错题本**
 
@@ -285,7 +288,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 - KSP 2.0.21-1.0.28
 - Android Gradle Plugin 8.7.3 / Gradle 8.9
 - Windows 打包：Compose Desktop `jpackage`（MSI / 便携版 exe，Windows 主机上构建）
-- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`DesktopRepositoryTest`）
+- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`DesktopRepositoryTest`）
 
 ---
 
@@ -294,7 +297,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 ```text
 .
 ├─ shared/src/main/kotlin/io/github/goodyaoshi/lemonnursecabin/
-│  ├─ data/model/                       # QuestionDto、科目/题型枚举、统计模型（双端共享）
+│  ├─ data/model/                       # QuestionDto、科目/题型枚举、统计与作答模型（双端共享）
 │  ├─ data/repository/SavedSessions.kt  # 练习/考试断点数据类（双端共享）
 │  ├─ data/source/QuestionBankSource.kt # 题库来源接口、配置与校验器（双端共享）
 │  ├─ domain/                           # 判分、考试规则与组卷算法（ExamModels、Grading）
@@ -329,7 +332,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 │  │  ├─ di/AppContainer.kt             # 数据目录定位（%APPDATA%\LemonNurseCabin）
 │  │  └─ ui/components/PlatformBackHandler.kt  # 空实现（桌面无系统返回键）
 │  ├─ src/main/resources/               # icon.ico、app-icon.png
-│  └─ src/test/                         # 题库加载、统计、错题本、断点持久化、自适应档位与窗口尺寸记忆测试
+│  └─ src/test/                         # 题库加载、统计、错题本、断点持久化（含每题作答恢复）、自适应档位与窗口尺寸记忆测试
 ├─ gradle/libs.versions.toml            # 版本目录
 ├─ .github/workflows/release.yml        # 推送 tag 自动构建并发布 APK + Windows 安装包
 └─ .gitlab-ci.yml                       # 已有的 GitLab CI（单测 + lint + debug 包）
@@ -378,7 +381,7 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试（Android 37 项 + 桌面端 6 项）：
+运行单元测试（Android 37 项 + 桌面端 10 项）：
 
 ```bash
 ./gradlew :app:testDebugUnitTest :desktop:test
@@ -396,7 +399,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.7.0
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.7.1
 ```
 
 产物位置：
@@ -441,7 +444,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.7.0`（tag `v1.7.0`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.7.1`（tag `v1.7.1`）；CI 构建时由 tag 覆盖 |
 
 ---
 

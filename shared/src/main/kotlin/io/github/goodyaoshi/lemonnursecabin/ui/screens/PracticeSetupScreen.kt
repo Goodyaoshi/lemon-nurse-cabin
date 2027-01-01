@@ -309,6 +309,12 @@ private fun ResumeSessionBanner(
     val extra = CabinTheme.colors
     val total = savedSession.questionIds.size
     val current = (savedSession.currentIndex + 1).coerceIn(1, total.coerceAtLeast(1))
+    val answered = savedSession.responses.size.coerceAtMost(total)
+    val progressText = if (answered > 0) {
+        "已答 $answered/$total 题 · 第 $current 题"
+    } else {
+        "进度 $current/$total"
+    }
     val description = buildString {
         append(savedSession.mode.label)
         if (savedSession.subjectFilter != ALL_FILTER) append(" · ${savedSession.subjectFilter}")
@@ -353,7 +359,7 @@ private fun ResumeSessionBanner(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "$description · 进度 $current/$total",
+                    text = "$description · $progressText",
                     style = MaterialTheme.typography.bodySmall,
                     color = extra.onLemonSoft.copy(alpha = 0.82f),
                     maxLines = 2

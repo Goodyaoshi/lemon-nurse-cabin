@@ -7,6 +7,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.local.SubjectWrongCount
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
 import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
+import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeResponse
 import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
 import io.github.goodyaoshi.lemonnursecabin.data.repository.CabinRepository
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
@@ -216,6 +217,8 @@ class CabinViewModel(
             questions = ordered,
             currentIndex = 0,
             responses = emptyMap(),
+            multiSelections = emptyMap(),
+            furthestIndex = 0,
             subjectFilter = subjectFilter,
             typeFilter = typeFilter,
             mode = mode,
@@ -226,7 +229,13 @@ class CabinViewModel(
         return true
     }
 
-    /** 恢复上次练习；若内存中仍是同一轮练习，则保留已作答状态与历史题目的反馈。 */
+    /**
+     * 恢复上次练习。
+     * - 若内存中仍是同一轮练习，保留已作答状态与历史题目的反馈；
+     * - 若是冷启动（进程被回收 / 桌面端重开），从断点里把每题的作答与判分一并恢复，
+     *   翻回已答题目仍能看到当时选的选项和解析，不需要重新作答；
+     * - 落点是本轮推进到的位置，往回翻查看不会让断点后退。
+     */
     fun resumePractice(): Boolean {
         _pendingMasteredQuestionId.value = null
         val saved = savedSession.value ?: return false
@@ -238,6 +247,10 @@ class CabinViewModel(
             return false
         }
 
+        val restoredIds = restored.map { it.id }.toSet()
+        val savedResponses = saved.responses.filterKeys { it in restoredIds }
+        val savedSelections = saved.multiSelections
+            .filterKeys { it in restoredIds && it !in savedResponses }
         val safeIndex = saved.currentIndex.coerceIn(0, restored.lastIndex)
         val existing = _practiceState.value
         val sameSession = existing.questions.map { it.id } == restored.map { it.id } &&
@@ -247,12 +260,23 @@ class CabinViewModel(
             !existing.completed
 
         _practiceState.value = if (sameSession) {
-            existing.copy(currentIndex = safeIndex)
+            val mergedResponses = existing.responses +
+                savedResponses.filterKeys { it !in existing.responses }
+            val mergedSelections = (existing.multiSelections + savedSelections)
+                .filterKeys { it !in mergedResponses }
+            existing.copy(
+                currentIndex = safeIndex,
+                responses = mergedResponses,
+                multiSelections = mergedSelections,
+                furthestIndex = maxOf(existing.furthestIndex, safeIndex)
+            )
         } else {
             PracticeUiState(
                 questions = restored,
                 currentIndex = safeIndex,
-                responses = emptyMap(),
+                responses = savedResponses,
+                multiSelections = savedSelections,
+                furthestIndex = safeIndex,
                 subjectFilter = saved.subjectFilter,
                 typeFilter = saved.typeFilter,
                 mode = saved.mode,
@@ -264,13 +288,18 @@ class CabinViewModel(
 
     private fun persistPracticeSession(state: PracticeUiState = _practiceState.value) {
         if (state.questions.isEmpty()) return
+        val ids = state.questions.map { it.id }.toSet()
         repository.savePracticeSession(
             SavedPracticeSession(
                 questionIds = state.questions.map { it.id },
-                currentIndex = state.currentIndex.coerceIn(0, state.questions.lastIndex),
+                // 断点记录本轮推进到的位置，而不是当前正在回看的题号。
+                currentIndex = state.furthestIndex.coerceIn(0, state.questions.lastIndex),
                 subjectFilter = state.subjectFilter,
                 typeFilter = state.typeFilter,
-                mode = state.mode
+                mode = state.mode,
+                responses = state.responses.filterKeys { it in ids },
+                multiSelections = state.multiSelections
+                    .filterKeys { it in ids && it !in state.responses }
             )
         )
     }
@@ -295,6 +324,19 @@ class CabinViewModel(
         savePracticeResponse(question, userAnswer, correct, selfAssessed = true)
     }
 
+    /** 多选题勾选草稿：按题号保存在会话里，翻走再翻回不会丢失已勾选项。 */
+    fun updatePracticeMultiSelection(selection: String) {
+        val state = _practiceState.value
+        val question = state.currentQuestion ?: return
+        if (question.id in state.responses) return
+        val updatedSelections = if (selection.isBlank()) {
+            state.multiSelections - question.id
+        } else {
+            state.multiSelections + (question.id to selection)
+        }
+        _practiceState.value = state.copy(multiSelections = updatedSelections)
+    }
+
     private fun savePracticeResponse(
         question: QuestionEntity,
         userAnswer: String,
@@ -302,15 +344,19 @@ class CabinViewModel(
         selfAssessed: Boolean
     ) {
         val state = _practiceState.value
-        _practiceState.value = state.copy(
+        val updated = state.copy(
             responses = state.responses + (
                 question.id to PracticeResponse(
                     userAnswer = userAnswer,
                     isCorrect = isCorrect,
                     selfAssessed = selfAssessed
                 )
-                )
+                ),
+            multiSelections = state.multiSelections - question.id
         )
+        _practiceState.value = updated
+        // 作答后立即更新断点，避免退出/被杀后已答反馈丢失。
+        persistPracticeSession(updated)
         if (isCorrect &&
             state.mode == PracticeMode.WRONG_RETRY &&
             wrongItems.value.any { it.question.id == question.id }
@@ -330,18 +376,21 @@ class CabinViewModel(
             repository.clearPracticeSession()
             _practiceState.value = state.copy(completed = true)
         } else {
-            val next = state.copy(currentIndex = state.currentIndex + 1)
+            val nextIndex = state.currentIndex + 1
+            val next = state.copy(
+                currentIndex = nextIndex,
+                furthestIndex = maxOf(state.furthestIndex, nextIndex)
+            )
             _practiceState.value = next
             persistPracticeSession(next)
         }
     }
 
+    /** 往回翻只改变当前查看的题目，不改变作答状态、进度条与断点位置。 */
     fun practicePrevious() {
         val state = _practiceState.value
         if (state.currentIndex <= 0) return
-        val previous = state.copy(currentIndex = state.currentIndex - 1)
-        _practiceState.value = previous
-        persistPracticeSession(previous)
+        _practiceState.value = state.copy(currentIndex = state.currentIndex - 1)
     }
 
     fun practiceAgain() {

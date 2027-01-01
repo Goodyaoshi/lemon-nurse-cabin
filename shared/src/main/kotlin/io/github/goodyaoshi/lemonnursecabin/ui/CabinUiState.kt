@@ -3,6 +3,7 @@ package io.github.goodyaoshi.lemonnursecabin.ui
 import io.github.goodyaoshi.lemonnursecabin.data.local.QuestionEntity
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
+import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeResponse
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamPaper
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamPreview
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamQuestion
@@ -14,17 +15,14 @@ sealed interface StartupState {
     data class Error(val message: String) : StartupState
 }
 
-/** 单题在本轮练习中的作答状态，仅保存在内存，作答明细已同步写入 Room。 */
-data class PracticeResponse(
-    val userAnswer: String,
-    val isCorrect: Boolean,
-    val selfAssessed: Boolean = false
-)
-
 data class PracticeUiState(
     val questions: List<QuestionEntity> = emptyList(),
     val currentIndex: Int = 0,
     val responses: Map<String, PracticeResponse> = emptyMap(),
+    /** 多选题还没提交的勾选草稿（按题号保存），翻走再翻回不会丢。 */
+    val multiSelections: Map<String, String> = emptyMap(),
+    /** 本轮推进到的最远题号；往回翻查看不会让它回退，断点续刷也按它恢复。 */
+    val furthestIndex: Int = 0,
     val subjectFilter: String = ALL_FILTER,
     val typeFilter: String = ALL_FILTER,
     val mode: PracticeMode = PracticeMode.SEQUENTIAL,
@@ -35,10 +33,17 @@ data class PracticeUiState(
     val answeredCount: Int get() = questions.count { it.id in responses }
     val currentResponse: PracticeResponse? get() = currentQuestion?.let { responses[it.id] }
     val currentAnswered: Boolean get() = currentResponse != null
+    /** 当前多选题未提交的勾选。 */
+    val currentSelection: String get() = currentQuestion?.let { multiSelections[it.id] }.orEmpty()
+    /** 仅回看前面已答过的题目（不是本轮推进到的最远位置）。 */
+    val isReviewingAnswered: Boolean get() = currentAnswered && currentIndex < furthestIndex
+    /** 本轮还没作答的题目中最靠前的一题，全部答完时为 null。 */
+    val nextUnansweredIndex: Int? get() = questions.indexOfFirst { it.id !in responses }.takeIf { it >= 0 }
     val correctCount: Int get() = responses.values.count { it.isCorrect }
     val isLastQuestion: Boolean get() = currentIndex == questions.lastIndex
+    /** 进度条表示本轮“已答”进度，往回翻看已答题目时不会倒退。 */
     val progressFraction: Float
-        get() = if (questions.isEmpty()) 0f else (currentIndex + 1).toFloat() / questions.size
+        get() = if (questions.isEmpty()) 0f else answeredCount.toFloat() / questions.size
 }
 
 /** 模拟考试状态：包含准备页预览、答题中状态与成绩页状态。 */
