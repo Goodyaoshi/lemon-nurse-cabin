@@ -67,7 +67,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 | 项目 | 说明 |
 | --- | --- |
 | 系统要求 | Windows 10 / 11 64 位（x64），无需另装 Java 或 Android 模拟器 |
-| 推荐安装包 | `lemon-nurse-cabin-<版本>-windows-x64.msi`：双击安装，自带精简 JRE，按当前用户安装无需管理员权限，带开始菜单与桌面快捷方式 |
+| 推荐安装包 | `lemon-nurse-cabin-<版本>-windows-x64.msi`：双击安装，自带精简 JRE，按当前用户安装无需管理员权限，带开始菜单与桌面快捷方式（安装包元数据与快捷方式名为 ASCII `LemonNurseCabin`，应用界面为中文） |
 | 免安装版 | `lemon-nurse-cabin-<版本>-windows-x64-portable.zip`：解压后运行 `LemonNurseCabin\LemonNurseCabin.exe` |
 | 学习数据 | `%APPDATA%\LemonNurseCabin\`：`progress.json`（作答进度与错题）、`sessions.json`（练习/考试断点） |
 | 窗口 | 默认 480×920 的手机竖屏比例，可自由缩放（最小 380×640），适合挂在屏幕一侧利用碎片时间刷题 |

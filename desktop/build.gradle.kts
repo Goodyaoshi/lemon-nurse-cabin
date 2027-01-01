@@ -65,8 +65,10 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "LemonNurseCabin"
             packageVersion = nurseVersionName
-            description = "柠檬护理舱 · 护理学专升本刷题与模拟考试（Windows 版）"
-            copyright = "© 2026 Goodyaoshi"
+            // 注意：jpackage 生成的 MSI 使用系统代码页写入安装信息，中文元数据在 en-US 构建机上
+            // 会触发 WiX light.exe 311（编码）错误，因此安装包元数据统一用 ASCII，应用内界面仍为中文。
+            description = "Lemon Nurse Cabin - nursing exam practice and mock tests for Windows"
+            copyright = "Copyright (c) 2026 Goodyaoshi"
             vendor = "Goodyaoshi"
 
             // 精简运行时：仅保留 Compose/Skiko 与协程实际用到的 JDK 模块（与 suggestRuntimeModules 的建议一致），
@@ -75,7 +77,7 @@ compose.desktop {
 
             windows {
                 iconFile.set(project.file("src/main/resources/icon.ico"))
-                menuGroup = "柠檬护理舱"
+                menuGroup = "LemonNurseCabin"
                 shortcut = true
                 perUserInstall = true
                 dirChooser = true
