@@ -81,6 +81,7 @@ fun PracticeSessionScreen(
     onSelfAssess: (Boolean) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onGoToUnanswered: () -> Unit,
     onRestoreIfNeeded: () -> Boolean,
     pendingMasteredQuestionId: String?,
     onConfirmMastered: () -> Unit,
@@ -524,6 +525,7 @@ fun PracticeSessionScreen(
     if (state.completed) {
         val answered = state.answeredCount
         val correct = state.correctCount
+        val unanswered = state.totalCount - answered
         val accuracy = if (answered == 0) null else ((correct * 100.0) / answered).roundToInt()
         AlertDialog(
             onDismissRequest = {},
@@ -571,34 +573,63 @@ fun PracticeSessionScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = if (state.mode == PracticeMode.WRONG_RETRY) {
-                            "答对的错题记得确认移出错题本，或者继续留在错题本里反复巩固。"
-                        } else {
-                            "答错的题已经自动收进错题本，记得及时回看巩固。"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 20.sp
-                    )
+                    if (unanswered > 0) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                            color = extra.dangerSoft,
+                            border = BorderStroke(1.dp, extra.danger.copy(alpha = 0.35f))
+                        ) {
+                            Text(
+                                text = "还有 $unanswered 题未作答。可回到第一道未答题继续，若直接结束本轮，断点会被清空。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extra.danger,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 20.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = if (state.mode == PracticeMode.WRONG_RETRY) {
+                                "答对的错题记得确认移出错题本，或者继续留在错题本里反复巩固。"
+                            } else {
+                                "答错的题已经自动收进错题本，记得及时回看巩固。"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 20.sp
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = onAgain,
+                    onClick = if (unanswered > 0) onGoToUnanswered else onAgain,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
-                    Text(if (state.mode == PracticeMode.WRONG_RETRY) "再练错题" else "再练一组")
+                    Text(
+                        if (unanswered > 0) {
+                            "去补答未答（$unanswered）"
+                        } else if (state.mode == PracticeMode.WRONG_RETRY) {
+                            "再练错题"
+                        } else {
+                            "再练一组"
+                        }
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = onExit) {
-                    Text("返回", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (unanswered > 0) "结束本轮并返回" else "返回",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )

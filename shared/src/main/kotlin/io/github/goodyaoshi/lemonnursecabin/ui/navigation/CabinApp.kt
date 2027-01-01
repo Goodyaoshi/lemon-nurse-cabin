@@ -198,6 +198,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                 HomeScreen(
                                     stats = stats,
                                     savedSession = savedSession,
+                                    savedExam = savedExamSession,
                                     onContinuePractice = {
                                         if (viewModel.resumePractice()) {
                                             navController.navigate(Routes.PRACTICE_SESSION)
@@ -205,7 +206,14 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                             navigateToTab(Routes.PRACTICE)
                                         }
                                     },
-                                    onStartPractice = { navigateToTab(Routes.PRACTICE) }
+                                    onStartPractice = { navigateToTab(Routes.PRACTICE) },
+                                    onResumeExam = {
+                                        if (viewModel.resumeSavedExam()) {
+                                            navController.navigate(Routes.EXAM_SESSION)
+                                        } else {
+                                            navigateToTab(Routes.EXAM)
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -220,6 +228,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                             navController.navigate(Routes.PRACTICE_SESSION)
                                         }
                                     },
+                                    onAbandonSaved = viewModel::abandonPracticeSession,
                                     onStart = { subjectFilter, typeFilter, mode ->
                                         if (viewModel.startPractice(subjectFilter, typeFilter, mode)) {
                                             navController.navigate(Routes.PRACTICE_SESSION)
@@ -333,6 +342,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                     onSelfAssess = viewModel::selfAssessPractice,
                                     onPrevious = viewModel::practicePrevious,
                                     onNext = viewModel::practiceNext,
+                                    onGoToUnanswered = viewModel::practiceGoToUnanswered,
                                     onRestoreIfNeeded = viewModel::resumePractice,
                                     pendingMasteredQuestionId = pendingMasteredQuestionId,
                                     onConfirmMastered = viewModel::confirmRemoveMastered,

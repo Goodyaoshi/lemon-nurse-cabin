@@ -32,16 +32,19 @@
 - 👆 **手势翻题**：答题区支持**左滑上一题、右滑下一题**，未作答也可自由翻看；底部按钮同样保留。
   Android 用手指滑动，Windows 桌面版用鼠标按住左右拖动即可（触摸屏同样支持）。
 - 👀 **回看不清空已答**：往回翻只改变当前查看的题目，已选选项、判分与解析都保留，不会要求重新作答；
-  进度条按「本轮已答」推进，不会因回看倒退；多选题未提交的勾选在翻走再翻回后也保留。
+  进度条按「本轮已答」推进，不会因回看倒退；多选题未提交的勾选在翻走再翻回、甚至重启后也保留。
 - 💾 **断点续练**：练习进度与每题作答反馈一起自动保存，退出或重启后回到首页点「继续刷题」，
-  仍停留在本轮推进到的题目，往回翻看过的旧题解析不会丢失。
+  仍停留在本轮推进到的题目，往回翻看过的旧题解析不会丢失；设置页也可在有需要时主动「放弃上次练习」（需二次确认）。
+- 🛡 **完成本轮不误跳未答题**：在最后一题点「完成本轮」时若还有未答题，会提示未答数量并提供「去补答未答」，
+  断点与已答记录仍保留；确认结束本轮后才清空断点。
 - 🧭 **进度一目了然**：顶部显示当前题号、本轮已答 / 总题数与答对题数；回看已答题目时会提示「仅查看解析，不重新计分」。
+- 🎛 **筛选快捷重置**：选过科目、题型或练习方式后，可一键「重置筛选」回到全部。
 
 **错题本**
 
 - 📕 **自动收录**：答错的题自动进入错题本，答对不会重复收录。
-- 🗂 **分类筛选**：按科目、题型筛选错题，也可以看全部错题。
-- 🔂 **错题重练**：从错题本直接发起重练；确认掌握后可移出错题本。
+- 🗂 **分类筛选**：按科目、题型筛选错题，也可以一键「查看全部科目」。
+- 🔂 **错题重练**：从错题本直接发起重练；点「标记已掌握」会先二次确认，再移出错题本（作答记录仍保留，以后答错会重新收进来）。
 
 **模拟考试**
 
@@ -49,15 +52,16 @@
 - 🎲 **按考点均衡组卷**：各题型内按科目轮转、章节轮转抽题，尽量覆盖三科各章，同一题不重复。
 - ✅ **三类题型全部进入模拟考试**，与正式考试一致：无简答题、无案例分析题。
 - ⏱ **倒计时与自动交卷**：倒计时基于截止时间计算，可靠不漂移；剩余 10 分钟提醒，超时自动交卷。
-- ⏸ **随时暂停与断点续考**：点顶部暂停按钮或切到后台/锁屏都会自动暂停计时（锁屏离开不扣时间），答案、当前题号与剩余秒数保存在本机，下次回来点「继续考试」接着答；只有主动放弃或交卷才结束本场考试。
+- ⏸ **随时暂停与断点续考**：点顶部暂停按钮或切到后台/锁屏都会自动暂停计时（锁屏离开不扣时间），答案、当前题号与剩余秒数保存在本机；首页会提示「有未完成的模拟考试」，点进去先停在暂停页，等点「继续考试」才开始扣时间。
+- 🛡 **防误操作**：答题页进度条按「已答 / 总题数」推进，答题卡跳题或回看不会倒退；「放弃本次考试」与「放弃这份试卷」都需要二次确认；系统返回键会先关闭弹层，成绩页返回同样走待自评确认流程。
 - ✅ **全自动判分**：交卷后系统按标准答案直接给分，无需人工自评，成绩即时生成。
-- 📊 **成绩与错题联动**：汇总总分、各题型得分与合格判定；答错的题自动收进错题本。
+- 📊 **成绩与错题联动**：汇总总分、各题型得分与合格判定；答错的题自动收进错题本；答题区支持左滑上一题、右滑下一题与答题卡跳题。
 - ⚠️ **题量不足自动降级**：可用题量不够时按实际能抽到的题数组卷，并按实际满分重新计算合格线（`70%` 向上取整）。
 
 **首页与学习状态**
 
 - 🏠 **学习概览**：已刷题数、当前错题总数、三科各自进度一屏掌握。
-- ▶️ **继续入口**：未完成的练习可在首页一键继续；暂停的模拟考试在模考页顶部「未完成的模拟考试」卡片继续，也能在那里放弃并重新组卷。
+- ▶️ **继续入口**：未完成的练习与暂停的模拟考试在首页都有提醒并可一键继续；模考页顶部「未完成的模拟考试」卡片同样可继续或放弃并重新组卷（需二次确认）。
 - 🧩 **学习进度落库**：Android 端作答记录、错题、会话快照保存在本地 Room 数据库与 SharedPreferences；
   Windows 桌面版保存在 `%APPDATA%\LemonNurseCabin` 下的本地 JSON 文件，统计口径与手机端完全一致。
 
@@ -288,7 +292,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 - KSP 2.0.21-1.0.28
 - Android Gradle Plugin 8.7.3 / Gradle 8.9
 - Windows 打包：Compose Desktop `jpackage`（MSI / 便携版 exe，Windows 主机上构建）
-- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`DesktopRepositoryTest`）
+- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`ExamAndUsabilityFlowTest`、`DesktopRepositoryTest`）
 
 ---
 
@@ -381,7 +385,7 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试（Android 37 项 + 桌面端 10 项）：
+运行单元测试（Android 37 项 + 桌面端 15 项）：
 
 ```bash
 ./gradlew :app:testDebugUnitTest :desktop:test
@@ -399,7 +403,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.7.1
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.8.0
 ```
 
 产物位置：
@@ -444,7 +448,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.7.1`（tag `v1.7.1`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.8.0`（tag `v1.8.0`）；CI 构建时由 tag 覆盖 |
 
 ---
 

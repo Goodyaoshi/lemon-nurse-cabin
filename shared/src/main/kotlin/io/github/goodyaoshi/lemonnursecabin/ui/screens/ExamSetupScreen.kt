@@ -23,12 +23,19 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +72,7 @@ fun ExamSetupScreen(
 ) {
     val extra = CabinTheme.colors
     val scrollState = rememberScrollState()
+    var showDiscardConfirm by remember { mutableStateOf(false) }
 
     val previewSections = preview.sections.ifEmpty {
         ExamConfig.sections.map { section ->
@@ -181,7 +189,7 @@ fun ExamSetupScreen(
                     }
                     Spacer(Modifier.height(4.dp))
                     TextButton(
-                        onClick = onDiscardSavedExam,
+                        onClick = { showDiscardConfirm = true },
                         contentPadding = PaddingValues(horizontal = 0.dp)
                     ) {
                         Text(
@@ -523,6 +531,49 @@ fun ExamSetupScreen(
             startBlock()
         }
         Spacer(Modifier.height(28.dp))
+    }
+
+    if (showDiscardConfirm && savedExam != null) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            containerColor = extra.paper,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "放弃这份未完成的试卷？",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = extra.danger
+                )
+            },
+            text = {
+                Text(
+                    text = "已答 ${savedExam.answeredCount}/${savedExam.totalCount} 题，剩余 ${formatDurationText(savedExam.remainingSeconds)}。放弃后答案与计时都会清空且无法恢复，重新组卷需从 0 分开始。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 22.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDiscardConfirm = false
+                        onDiscardSavedExam()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extra.danger,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("确认放弃")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) {
+                    Text("保留试卷", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
     }
 }
 

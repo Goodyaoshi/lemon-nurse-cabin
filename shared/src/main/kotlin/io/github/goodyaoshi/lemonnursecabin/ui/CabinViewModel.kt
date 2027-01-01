@@ -107,12 +107,26 @@ class CabinViewModel(
         if (examSessionRestored || questions.isEmpty()) return
         examSessionRestored = true
         val saved = repository.savedExamSession.value ?: return
+        restoreSavedExamToPaused(saved)
+    }
+
+    /**
+     * 首页「未完成的模拟考试」入口：把断点恢复到暂停态，
+     * 进入答题页后由用户点「继续考试」再开始计时，避免一点击就被扣时间。
+     */
+    fun resumeSavedExam(): Boolean {
+        val saved = repository.savedExamSession.value ?: return false
+        examSessionRestored = true
+        return restoreSavedExamToPaused(saved)
+    }
+
+    private fun restoreSavedExamToPaused(saved: SavedExamSession): Boolean {
         val current = _examState.value
-        if (current.isActive && current.paper != null) return
-        val paper = rebuildExamPaper(questions, saved.questionIds, saved.points)
+        if (current.isActive && current.paper != null) return true
+        val paper = rebuildExamPaper(questions.value, saved.questionIds, saved.points)
         if (paper == null) {
             repository.clearExamSession()
-            return
+            return false
         }
         val validIds = paper.questions.map { it.question.id }.toSet()
         _examState.update { state ->
@@ -131,6 +145,7 @@ class CabinViewModel(
                 showLeaveConfirm = false
             )
         }
+        return true
     }
 
     fun retryInitialize() {
@@ -334,7 +349,10 @@ class CabinViewModel(
         } else {
             state.multiSelections + (question.id to selection)
         }
-        _practiceState.value = state.copy(multiSelections = updatedSelections)
+        val updated = state.copy(multiSelections = updatedSelections)
+        _practiceState.value = updated
+        // 未提交的多选草稿也随断点保存，退出重开后仍保留勾选。
+        persistPracticeSession(updated)
     }
 
     private fun savePracticeResponse(
@@ -391,6 +409,28 @@ class CabinViewModel(
         val state = _practiceState.value
         if (state.currentIndex <= 0) return
         _practiceState.value = state.copy(currentIndex = state.currentIndex - 1)
+    }
+
+    /** 从完成弹窗回到本轮第一道未作答的题，避免误点“完成本轮”把未答题一起跳过。 */
+    fun practiceGoToUnanswered(): Boolean {
+        val state = _practiceState.value
+        val target = state.nextUnansweredIndex ?: return false
+        // 完成本轮时断点已被清空；选择补答需要把断点连同已答记录一起恢复回来。
+        val restored = state.copy(
+            currentIndex = target,
+            furthestIndex = maxOf(state.furthestIndex, state.questions.lastIndex),
+            completed = false
+        )
+        _practiceState.value = restored
+        persistPracticeSession(restored)
+        return true
+    }
+
+    /** 主动放弃当前刷题断点：清除存储与内存态，不会误影响考试断点。 */
+    fun abandonPracticeSession() {
+        repository.clearPracticeSession()
+        _practiceState.value = PracticeUiState()
+        _pendingMasteredQuestionId.value = null
     }
 
     fun practiceAgain() {

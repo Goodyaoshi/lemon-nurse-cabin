@@ -72,6 +72,7 @@ data class ExamUiState(
         get() = examQuestions.count { !answers[it.question.id].isNullOrBlank() }
     val totalCount: Int get() = examQuestions.size
     val isLastQuestion: Boolean get() = currentIndex >= examQuestions.lastIndex
+    /** 进度条表示本轮“已答”进度，回看/跳题时不会倒退。 */
     val progressFraction: Float
-        get() = if (examQuestions.isEmpty()) 0f else (currentIndex + 1).toFloat() / examQuestions.size
+        get() = if (examQuestions.isEmpty()) 0f else answeredCount.toFloat() / examQuestions.size
 }

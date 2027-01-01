@@ -53,6 +53,7 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.OptionCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.QuestionBadges
 import io.github.goodyaoshi.lemonnursecabin.ui.components.ReferenceAnswerCard
+import io.github.goodyaoshi.lemonnursecabin.ui.components.PlatformBackHandler
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SectionHeader
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatPercent
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatUsedTime
@@ -72,6 +73,9 @@ fun ExamResultScreen(
     onDismissLeave: () -> Unit
 ) {
     val extra = CabinTheme.colors
+
+    // 系统返回与顶部返回、完成按钮一致：有待自评题目时先弹确认，避免绕过错题本写入。
+    PlatformBackHandler(onBack = onFinish)
 
     if (result == null) {
         Column(

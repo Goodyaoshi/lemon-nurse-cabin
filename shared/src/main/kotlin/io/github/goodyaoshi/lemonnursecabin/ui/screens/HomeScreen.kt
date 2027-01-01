@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.SubjectProgress
+import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
 import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.LocalWindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.WindowLayout
@@ -56,6 +58,7 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinProgressBar
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PillTag
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SectionHeader
+import io.github.goodyaoshi.lemonnursecabin.ui.components.formatDurationText
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatPercent
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.LeafGreenDark
@@ -64,8 +67,10 @@ import io.github.goodyaoshi.lemonnursecabin.ui.theme.LeafGreenDark
 fun HomeScreen(
     stats: HomeStats,
     savedSession: SavedPracticeSession?,
+    savedExam: SavedExamSession?,
     onContinuePractice: () -> Unit,
-    onStartPractice: () -> Unit
+    onStartPractice: () -> Unit,
+    onResumeExam: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     val subjects = stats.subjects.ifEmpty {
@@ -82,6 +87,11 @@ fun HomeScreen(
         Spacer(Modifier.height(8.dp))
         HomeTopBar()
         Spacer(Modifier.height(18.dp))
+
+        if (savedExam != null) {
+            SavedExamBanner(savedExam = savedExam, onResume = onResumeExam)
+            Spacer(Modifier.height(18.dp))
+        }
 
         if (expanded) {
             // 宽屏双列：左列安排今日练习与学习概览，右列查看科目进度与提示。
@@ -175,6 +185,65 @@ private fun HomeTipCard() {
                     style = MaterialTheme.typography.bodySmall,
                     color = extra.onLemonSoft.copy(alpha = 0.88f),
                     lineHeight = 20.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedExamBanner(
+    savedExam: SavedExamSession,
+    onResume: () -> Unit
+) {
+    val extra = CabinTheme.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = extra.infoSoft,
+        border = BorderStroke(1.dp, extra.info.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(extra.info.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.TrackChanges,
+                    contentDescription = null,
+                    tint = extra.info,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 11.dp)) {
+                Text(
+                    text = "有未完成的模拟考试",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "已答 ${savedExam.answeredCount}/${savedExam.totalCount} 题 · 剩余 ${formatDurationText(savedExam.remainingSeconds)} · 第 ${savedExam.currentIndex + 1} 题",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            TextButton(
+                onClick = onResume,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "继续考试",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

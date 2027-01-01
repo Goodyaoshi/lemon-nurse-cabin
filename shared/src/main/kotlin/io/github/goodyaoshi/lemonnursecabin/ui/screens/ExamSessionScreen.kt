@@ -153,13 +153,26 @@ fun ExamSessionScreen(
     }
 
     var showAnswerSheet by remember { mutableStateOf(false) }
+    var showAbandonConfirm by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     LaunchedEffect(current.question.id, state.currentIndex) {
         scrollState.scrollTo(0)
     }
 
+    // 返回键先关闭当前弹层，避免弹窗叠在一起时反复弹出或无法退出。
     PlatformBackHandler {
-        if (state.isPaused) onPauseAndLeave() else onRequestExit()
+        when {
+            showAnswerSheet -> showAnswerSheet = false
+            showAbandonConfirm -> {
+                showAbandonConfirm = false
+                onRequestExit()
+            }
+
+            state.showSubmitConfirm -> onCancelSubmit()
+            state.showExitConfirm -> onCancelExit()
+            state.isPaused -> onPauseAndLeave()
+            else -> onRequestExit()
+        }
     }
 
     val type = QuestionType.fromCode(current.question.type)
@@ -258,6 +271,12 @@ fun ExamSessionScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "左滑上一题 · 右滑下一题 · 答题卡可跳题",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+            )
         }
 
         Column(
@@ -636,7 +655,10 @@ fun ExamSessionScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     TextButton(
-                        onClick = onAbandon,
+                        onClick = {
+                            onCancelExit()
+                            showAbandonConfirm = true
+                        },
                         contentPadding = PaddingValues(horizontal = 0.dp)
                     ) {
                         Text(
@@ -662,6 +684,57 @@ fun ExamSessionScreen(
             dismissButton = {
                 TextButton(onClick = onCancelExit) {
                     Text("继续答题", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
+    }
+
+    if (showAbandonConfirm) {
+        AlertDialog(
+            onDismissRequest = {
+                showAbandonConfirm = false
+                onRequestExit()
+            },
+            containerColor = extra.paper,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "确认放弃本次考试？",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = extra.danger
+                )
+            },
+            text = {
+                Text(
+                    text = "已答 ${state.answeredCount}/${state.totalCount} 题。放弃后本次试卷、已填答案与剩余时间都会清空且无法恢复，不会影响普通刷题进度。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 22.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAbandonConfirm = false
+                        onAbandon()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extra.danger,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("确认放弃")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showAbandonConfirm = false
+                        onRequestExit()
+                    }
+                ) {
+                    Text("保留考试", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )

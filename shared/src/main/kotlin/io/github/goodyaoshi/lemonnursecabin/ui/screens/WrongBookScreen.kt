@@ -80,6 +80,7 @@ fun WrongBookScreen(
     val extra = CabinTheme.colors
     var subjectFilter by rememberSaveable { mutableStateOf(ALL_FILTER) }
     var selectedItem by remember { mutableStateOf<WrongQuestionItem?>(null) }
+    var pendingMastered by remember { mutableStateOf<WrongQuestionItem?>(null) }
 
     val filteredItems = remember(wrongItems, subjectFilter) {
         if (subjectFilter == ALL_FILTER) {
@@ -236,6 +237,25 @@ fun WrongBookScreen(
                 )
             }
         }
+        if (subjectFilter != ALL_FILTER) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = { subjectFilter = ALL_FILTER },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "查看全部科目",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(14.dp))
 
         if (filteredItems.isEmpty()) {
@@ -337,7 +357,7 @@ fun WrongBookScreen(
                         WrongQuestionCard(
                             item = item,
                             onOpen = { selectedItem = item },
-                            onMastered = { onMastered(item.question.id) }
+                            onMastered = { pendingMastered = item }
                         )
                     }
                 }
@@ -353,7 +373,7 @@ fun WrongBookScreen(
                         WrongQuestionCard(
                             item = item,
                             onOpen = { selectedItem = item },
-                            onMastered = { onMastered(item.question.id) }
+                            onMastered = { pendingMastered = item }
                         )
                     }
                 }
@@ -365,6 +385,59 @@ fun WrongBookScreen(
         WrongQuestionDetailDialog(
             item = item,
             onDismiss = { selectedItem = null }
+        )
+    }
+
+    pendingMastered?.let { item ->
+        AlertDialog(
+            onDismissRequest = { pendingMastered = null },
+            containerColor = extra.paper,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "标记已掌握？",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        text = "确认后将把这道题移出错题本（答错 ${item.wrongCount} 次）。作答记录仍会保留，以后答错会重新收进错题本。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 22.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = item.question.question,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingMastered = null
+                        onMastered(item.question.id)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text("移出错题本")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingMastered = null }) {
+                    Text("再保留一会儿", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         )
     }
 }

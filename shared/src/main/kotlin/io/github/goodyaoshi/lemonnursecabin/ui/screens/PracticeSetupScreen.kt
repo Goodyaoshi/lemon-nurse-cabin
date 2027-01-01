@@ -26,12 +26,14 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,10 +68,12 @@ fun PracticeSetupScreen(
     questions: List<QuestionEntity>,
     savedSession: SavedPracticeSession?,
     onResumeSaved: () -> Unit,
+    onAbandonSaved: () -> Unit,
     onStart: (subjectFilter: String, typeFilter: String, mode: PracticeMode) -> Unit
 ) {
     val extra = CabinTheme.colors
     val scrollState = rememberScrollState()
+    var showAbandonConfirm by remember { mutableStateOf(false) }
 
     var subjectFilter by rememberSaveable { mutableStateOf(ALL_FILTER) }
     var typeFilter by rememberSaveable { mutableStateOf(ALL_FILTER) }
@@ -93,6 +97,9 @@ fun PracticeSetupScreen(
     }.joinToString(" · ")
 
     val expanded = LocalWindowLayout.current == WindowLayout.Expanded
+    val hasActiveFilters = subjectFilter != ALL_FILTER ||
+        typeFilter != ALL_FILTER ||
+        mode != PracticeMode.SEQUENTIAL
 
     val subjectSection: @Composable () -> Unit = {
         SectionHeader(title = "选择科目")
@@ -258,10 +265,32 @@ fun PracticeSetupScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (hasActiveFilters) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = {
+                        subjectFilter = ALL_FILTER
+                        typeFilter = ALL_FILTER
+                        modeName = PracticeMode.SEQUENTIAL.name
+                    },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "重置筛选",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
 
         if (savedSession != null) {
             Spacer(Modifier.height(18.dp))
-            ResumeSessionBanner(savedSession = savedSession, onResume = onResumeSaved)
+            ResumeSessionBanner(
+                savedSession = savedSession,
+                onResume = onResumeSaved,
+                onAbandon = { showAbandonConfirm = true }
+            )
         }
 
         if (expanded) {
@@ -299,12 +328,56 @@ fun PracticeSetupScreen(
         }
         Spacer(Modifier.height(28.dp))
     }
+
+    if (showAbandonConfirm && savedSession != null) {
+        AlertDialog(
+            onDismissRequest = { showAbandonConfirm = false },
+            containerColor = extra.paper,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = "放弃上次练习？",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = extra.danger
+                )
+            },
+            text = {
+                Text(
+                    text = "本次已答 ${savedSession.responses.size}/${savedSession.questionIds.size} 题。放弃后这些作答反馈与进度都会清空且无法恢复；如果只是想换一组题，可以不放弃直接开始新练习。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 22.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAbandonConfirm = false
+                        onAbandonSaved()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extra.danger,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("确认放弃")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAbandonConfirm = false }) {
+                    Text("保留进度", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun ResumeSessionBanner(
     savedSession: SavedPracticeSession,
-    onResume: () -> Unit
+    onResume: () -> Unit,
+    onAbandon: () -> Unit
 ) {
     val extra = CabinTheme.colors
     val total = savedSession.questionIds.size
@@ -329,52 +402,66 @@ private fun ResumeSessionBanner(
         color = extra.lemonSoft,
         border = BorderStroke(1.dp, extra.lemon.copy(alpha = 0.35f))
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(extra.lemon),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = LeafGreenDark,
-                    modifier = Modifier.size(23.dp)
-                )
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(extra.lemon),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = LeafGreenDark,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 11.dp)
+                ) {
+                    Text(
+                        text = "上次练习还没结束",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = extra.onLemonSoft
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "$description · $progressText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extra.onLemonSoft.copy(alpha = 0.82f),
+                        maxLines = 2
+                    )
+                }
+                Button(
+                    onClick = onResume,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(text = "继续", style = MaterialTheme.typography.labelMedium)
+                }
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 11.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    text = "上次练习还没结束",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = extra.onLemonSoft
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "$description · $progressText",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = extra.onLemonSoft.copy(alpha = 0.82f),
-                    maxLines = 2
-                )
-            }
-            Button(
-                onClick = onResume,
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(text = "继续", style = MaterialTheme.typography.labelMedium)
+                TextButton(
+                    onClick = onAbandon,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "放弃上次练习",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extra.danger
+                    )
+                }
             }
         }
     }
