@@ -438,7 +438,7 @@ private fun ExamReviewCard(item: ExamItemResult) {
                 border = BorderStroke(1.dp, extra.danger.copy(alpha = 0.35f))
             ) {
                 Text(
-                    text = "本题未作答，按 0 分计，并写入错题本。",
+                    text = "已自动写入错题本，可到错题本重练。",
                     style = MaterialTheme.typography.bodySmall,
                     color = extra.danger,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)

@@ -94,7 +94,11 @@ fun PracticeSessionScreen(
     }
 
     PlatformBackHandler {
-        if (state.completed) onExit() else onBack()
+        when {
+            pendingMasteredQuestionId != null -> onDismissMasteredPrompt()
+            state.completed -> onExit()
+            else -> onBack()
+        }
     }
 
     if (currentQuestion == null) {

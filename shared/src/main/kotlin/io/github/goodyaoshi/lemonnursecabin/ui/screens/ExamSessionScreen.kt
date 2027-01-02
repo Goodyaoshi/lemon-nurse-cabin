@@ -297,17 +297,12 @@ fun ExamSessionScreen(
                     QuestionBadges(question = current.question)
                 }
                 Spacer(Modifier.height(12.dp))
+                // 题号已在进度条下方显示，此处不再重复，仅右对齐展示本题分值。
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "第 ${state.currentIndex + 1} 题",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f)
-                    )
                     Text(
                         text = "${current.points} 分",
                         style = MaterialTheme.typography.labelMedium,

@@ -720,9 +720,10 @@ private fun DailyGoalCard(
             )
             Spacer(Modifier.width(18.dp))
             Column(modifier = Modifier.weight(1f)) {
+                // 已答题数已由左侧圆环显示，这里只补充圆环未表达的正确率信息。
                 Text(
-                    text = "今日已答 ${progress.todayAnswered} 题" +
-                        (progress.todayAccuracyPercent?.let { " · 答对率 ${formatPercent(it)}" } ?: ""),
+                    text = progress.todayAccuracyPercent?.let { "今日答对率 ${formatPercent(it)}" }
+                        ?: "今天还没作答，先来几题吧",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Medium
