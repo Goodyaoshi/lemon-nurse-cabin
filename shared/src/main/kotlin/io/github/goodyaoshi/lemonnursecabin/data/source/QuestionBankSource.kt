@@ -63,9 +63,6 @@ object QuestionBankValidator {
                 error("cognitive_level 必须是 记忆 / 理解 / 应用 / 分析 之一")
             }
             if (dto.explanation.isBlank()) error("explanation 不能为空")
-            if (dto.scoringPoints.any { it.isBlank() }) {
-                error("scoring_points 不能包含空字符串")
-            }
 
             when (QuestionType.fromCode(dto.type.trim())) {
                 QuestionType.SINGLE -> {
@@ -114,14 +111,7 @@ object QuestionBankValidator {
                     }
                 }
 
-                QuestionType.SHORT, QuestionType.CASE -> {
-                    if (dto.answer.isBlank()) error("主观题 answer 不能为空（应为参考答案）")
-                    if (dto.scoringPoints.isEmpty()) {
-                        error("简答题 / 案例分析题必须提供评分要点")
-                    }
-                }
-
-                null -> error("type 必须是 single / multiple / judge / short / case 之一")
+                null -> error("type 必须是 single / multiple / judge 之一")
             }
         }
         return errors

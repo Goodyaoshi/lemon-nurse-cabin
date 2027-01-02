@@ -30,7 +30,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,13 +55,11 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.ChoiceVisualState
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CircleIconButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CountBadge
 import io.github.goodyaoshi.lemonnursecabin.ui.components.ExplanationCard
-import io.github.goodyaoshi.lemonnursecabin.ui.components.FeedbackBanner
 import io.github.goodyaoshi.lemonnursecabin.ui.components.HairlineDivider
 import io.github.goodyaoshi.lemonnursecabin.ui.components.JudgeOptionCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.OptionCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.QuestionBadges
-import io.github.goodyaoshi.lemonnursecabin.ui.components.ReferenceAnswerCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SecondaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.horizontalSwipeNavigation
 import io.github.goodyaoshi.lemonnursecabin.ui.components.optionLetter
@@ -78,7 +75,6 @@ fun PracticeSessionScreen(
     onAgain: () -> Unit,
     onSubmitObjective: (String) -> Unit,
     onUpdateMultiSelection: (String) -> Unit,
-    onSelfAssess: (Boolean) -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onGoToUnanswered: () -> Unit,
@@ -212,18 +208,13 @@ fun PracticeSessionScreen(
             CabinCard(contentPadding = PaddingValues(20.dp)) {
                 QuestionBadges(question = currentQuestion)
                 Spacer(Modifier.height(14.dp))
-                val isCase = currentQuestion.type == QuestionType.CASE.code
                 Text(
                     text = currentQuestion.question,
-                    style = if (isCase) {
-                        MaterialTheme.typography.bodyLarge.copy(lineHeight = 27.sp)
-                    } else {
-                        MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            lineHeight = 29.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        lineHeight = 29.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -256,17 +247,8 @@ fun PracticeSessionScreen(
                         }
                     }
                     if (response != null) {
+                        // 对错与正确答案已通过选项着色表达，不再重复提示。
                         Spacer(Modifier.height(14.dp))
-                        FeedbackBanner(
-                            correct = response.isCorrect,
-                            text = if (response.isCorrect) "回答正确！" else "回答错误",
-                            detail = if (response.isCorrect) {
-                                "正确答案：${currentQuestion.answer}"
-                            } else {
-                                "正确答案：${currentQuestion.answer}，看看解析再继续。"
-                            }
-                        )
-                        Spacer(Modifier.height(12.dp))
                         ExplanationCard(explanation = currentQuestion.explanation)
                     }
                 }
@@ -319,17 +301,8 @@ fun PracticeSessionScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
+                        // 多选的错选/漏选已通过选项着色区分，不再重复提示。
                         Spacer(Modifier.height(14.dp))
-                        FeedbackBanner(
-                            correct = response.isCorrect,
-                            text = if (response.isCorrect) "回答正确！" else "回答错误",
-                            detail = if (response.isCorrect) {
-                                "正确答案：$correctAnswer"
-                            } else {
-                                "正确答案：$correctAnswer，你的选择：${response.userAnswer}。看看解析再继续。"
-                            }
-                        )
-                        Spacer(Modifier.height(12.dp))
                         ExplanationCard(explanation = currentQuestion.explanation)
                     }
                 }
@@ -364,88 +337,13 @@ fun PracticeSessionScreen(
                         }
                     }
                     if (response != null) {
+                        // 判断对错已通过选项着色表达，不再重复提示。
                         Spacer(Modifier.height(14.dp))
-                        FeedbackBanner(
-                            correct = response.isCorrect,
-                            text = if (response.isCorrect) "判断正确！" else "判断错误",
-                            detail = if (response.isCorrect) {
-                                "正确答案：${currentQuestion.answer}"
-                            } else {
-                                "正确答案：${currentQuestion.answer}，看看解析再继续。"
-                            }
-                        )
-                        Spacer(Modifier.height(12.dp))
                         ExplanationCard(explanation = currentQuestion.explanation)
                     }
                 }
 
-                QuestionType.SHORT, QuestionType.CASE, null -> {
-                    ReferenceAnswerCard(
-                        answer = currentQuestion.answer,
-                        scoringPoints = currentQuestion.scoringPoints
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    val response = state.currentResponse
-                    if (response == null) {
-                        Text(
-                            text = "对照参考答案与评分要点，如实评价自己的作答：",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = { onSelfAssess(false) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                border = BorderStroke(1.dp, extra.danger),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = extra.danger)
-                            ) {
-                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(19.dp))
-                                Spacer(Modifier.size(6.dp))
-                                Text("我答错了", style = MaterialTheme.typography.labelLarge)
-                            }
-                            Button(
-                                onClick = { onSelfAssess(true) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                )
-                            ) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(19.dp))
-                                Spacer(Modifier.size(6.dp))
-                                Text("我答对了", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "自评结果会立即保存；答错会自动加入错题本。",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        FeedbackBanner(
-                            correct = response.isCorrect,
-                            text = if (response.isCorrect) "自评：我答对了" else "自评：我答错了",
-                            detail = if (response.isCorrect) {
-                                "已记为答对，继续保持。"
-                            } else {
-                                "已记入错题本，之后可以到错题本重练。"
-                            }
-                        )
-                    }
-                }
+                null -> {}
             }
             Spacer(Modifier.height(22.dp))
         }

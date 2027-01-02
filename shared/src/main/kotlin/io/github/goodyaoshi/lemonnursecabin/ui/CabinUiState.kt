@@ -61,8 +61,7 @@ data class ExamUiState(
     val lastResult: ExamResult? = null,
     val showWrongOnly: Boolean = true,
     val showSubmitConfirm: Boolean = false,
-    val showExitConfirm: Boolean = false,
-    val showLeaveConfirm: Boolean = false
+    val showExitConfirm: Boolean = false
 ) {
     val examQuestions: List<ExamQuestion> get() = paper?.questions.orEmpty()
     val currentExamQuestion: ExamQuestion? get() = examQuestions.getOrNull(currentIndex)

@@ -389,7 +389,7 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试（Android 37 项 + 桌面端 25 项）：
+运行单元测试（Android 35 项 + 桌面端 25 项）：
 
 ```bash
 ./gradlew :app:testDebugUnitTest :desktop:test
@@ -407,7 +407,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.9.0
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.9.1
 ```
 
 产物位置：
@@ -452,7 +452,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.9.0`（tag `v1.9.0`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.9.1`（tag `v1.9.1`）；CI 构建时由 tag 覆盖 |
 
 ---
 

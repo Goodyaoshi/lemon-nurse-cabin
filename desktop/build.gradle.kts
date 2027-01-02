@@ -14,7 +14,7 @@ plugins {
  */
 val nurseVersionName = (findProperty("nurseVersionName") as String?)
     ?.takeIf { it.matches(Regex("^[0-9]+\\.[0-9]+\\.[0-9]+$")) }
-    ?: "1.9.0"
+    ?: "1.9.1"
 
 kotlin {
     compilerOptions {
@@ -55,6 +55,12 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "io.github.goodyaoshi.lemonnursecabin.MainKt"
+
+        // 无 GPU/虚拟显示器的 CI 环境走查时传 -PsoftwareRender 强制 Skiko 软件渲染；
+        // 正常发布与日常运行不带此参数，仍走硬件加速。
+        if (project.hasProperty("softwareRender")) {
+            jvmArgs += listOf("-Dskiko.renderApi=SOFTWARE")
+        }
 
         // 发布版不做 ProGuard 混淆/裁剪：桌面端体积本身可控，
         // 且插件内置的 ProGuard 7.2.2 对较新 JDK 的类文件支持不佳，关闭后打包更稳定。

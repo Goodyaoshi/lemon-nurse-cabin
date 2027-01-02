@@ -35,7 +35,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -317,18 +316,13 @@ fun ExamSessionScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                val isCase = type == QuestionType.CASE
                 Text(
                     text = current.question.question,
-                    style = if (isCase) {
-                        MaterialTheme.typography.bodyLarge.copy(lineHeight = 27.sp)
-                    } else {
-                        MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            lineHeight = 29.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        lineHeight = 29.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -401,31 +395,7 @@ fun ExamSessionScreen(
                     }
                 }
 
-                QuestionType.SHORT, QuestionType.CASE, null -> {
-                    OutlinedTextField(
-                        value = state.currentAnswer,
-                        onValueChange = { value -> onSelectAnswer(current.question.id, value) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 150.dp),
-                        placeholder = {
-                            Text(
-                                text = "在这里写下你的作答要点…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
-                        shape = RoundedCornerShape(16.dp),
-                        maxLines = 10
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "交卷后系统自动判分并生成成绩。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                null -> {}
             }
             Spacer(Modifier.height(22.dp))
         }

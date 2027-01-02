@@ -13,9 +13,7 @@ enum class Subject(val label: String) {
 enum class QuestionType(val code: String, val label: String, val shortLabel: String) {
     SINGLE("single", "单选题", "单选"),
     MULTIPLE("multiple", "多选题", "多选"),
-    JUDGE("judge", "判断题", "判断"),
-    SHORT("short", "简答题", "简答"),
-    CASE("case", "案例分析题", "案例");
+    JUDGE("judge", "判断题", "判断");
 
     companion object {
         fun fromCode(code: String): QuestionType? = entries.firstOrNull { it.code == code }

@@ -7,12 +7,8 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
 object AnswerGrader {
     private val OPTION_LETTERS = 'A'..'D'
 
-    fun isObjectiveType(type: String): Boolean {
-        val questionType = QuestionType.fromCode(type)
-        return questionType == QuestionType.SINGLE ||
-            questionType == QuestionType.MULTIPLE ||
-            questionType == QuestionType.JUDGE
-    }
+    /** 当前题库仅含三种客观题型；未知题型编码一律视为不可判分。 */
+    fun isObjectiveType(type: String): Boolean = QuestionType.fromCode(type) != null
 
     fun gradeObjective(question: QuestionEntity, userAnswer: String): Boolean {
         val answer = userAnswer.trim()

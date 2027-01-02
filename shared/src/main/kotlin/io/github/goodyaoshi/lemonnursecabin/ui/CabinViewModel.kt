@@ -19,9 +19,7 @@ import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
 import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamItemResult
-import io.github.goodyaoshi.lemonnursecabin.domain.applySelfAssessment
 import io.github.goodyaoshi.lemonnursecabin.domain.assembleExam
-import io.github.goodyaoshi.lemonnursecabin.domain.finalizePendingAsWrong
 import io.github.goodyaoshi.lemonnursecabin.domain.gradeExam
 import io.github.goodyaoshi.lemonnursecabin.domain.planExamAnswerWrites
 import io.github.goodyaoshi.lemonnursecabin.domain.previewExam
@@ -203,7 +201,6 @@ class CabinViewModel(
                 result = null,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
-                showLeaveConfirm = false
             )
         }
         return true
@@ -387,17 +384,7 @@ class CabinViewModel(
         if (question.id in state.responses) return
         if (!AnswerGrader.isObjectiveType(question.type)) return
         val isCorrect = AnswerGrader.gradeObjective(question, userAnswer)
-        savePracticeResponse(question, userAnswer, isCorrect, selfAssessed = false)
-    }
-
-    /** 简答题 / 案例分析题：用户对照参考答案与评分要点后自评。 */
-    fun selfAssessPractice(correct: Boolean) {
-        val state = _practiceState.value
-        val question = state.currentQuestion ?: return
-        if (question.id in state.responses) return
-        if (AnswerGrader.isObjectiveType(question.type)) return
-        val userAnswer = if (correct) "自评：答对" else "自评：答错"
-        savePracticeResponse(question, userAnswer, correct, selfAssessed = true)
+        savePracticeResponse(question, userAnswer, isCorrect)
     }
 
     /** 多选题勾选草稿：按题号保存在会话里，翻走再翻回不会丢失已勾选项。 */
@@ -419,16 +406,14 @@ class CabinViewModel(
     private fun savePracticeResponse(
         question: QuestionEntity,
         userAnswer: String,
-        isCorrect: Boolean,
-        selfAssessed: Boolean
+        isCorrect: Boolean
     ) {
         val state = _practiceState.value
         val updated = state.copy(
             responses = state.responses + (
                 question.id to PracticeResponse(
                     userAnswer = userAnswer,
-                    isCorrect = isCorrect,
-                    selfAssessed = selfAssessed
+                    isCorrect = isCorrect
                 )
                 ),
             multiSelections = state.multiSelections - question.id
@@ -539,7 +524,6 @@ class CabinViewModel(
                 result = null,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
-                showLeaveConfirm = false,
                 showWrongOnly = true
             )
         }
@@ -705,7 +689,6 @@ class CabinViewModel(
                 lastResult = result,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
-                showLeaveConfirm = false,
                 showWrongOnly = true
             )
         }
@@ -742,7 +725,6 @@ class CabinViewModel(
                 result = null,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
-                showLeaveConfirm = false
             )
         }
     }
@@ -754,21 +736,6 @@ class CabinViewModel(
         } else {
             repository.clearExamSession()
         }
-    }
-
-    fun assessExamSubjective(questionId: String, correct: Boolean) {
-        val state = _examState.value
-        val currentResult = state.result ?: return
-        val updatedResult = applySelfAssessment(currentResult, questionId, correct)
-        if (updatedResult == currentResult) return
-        _examState.update {
-            it.copy(
-                result = updatedResult,
-                lastResult = updatedResult
-            )
-        }
-        val updatedItem = updatedResult.items.firstOrNull { it.question.id == questionId } ?: return
-        persistExamWrites(listOf(updatedItem))
     }
 
     fun setExamResultFilter(showWrongOnly: Boolean) {
@@ -784,51 +751,21 @@ class CabinViewModel(
                 showWrongOnly = true,
                 showSubmitConfirm = false,
                 showExitConfirm = false,
-                showLeaveConfirm = false
             )
         }
         return true
     }
 
-    /** 成绩页点完成：仍有待自评时弹出离开确认并返回 false；否则清理成绩并返回 true。 */
+    /** 成绩页点完成：清理成绩并返回 true（题库仅客观题，交卷即全部自动判分）。 */
     fun finishExamResult(): Boolean {
-        val current = _examState.value.result
-        if (current != null && current.pendingCount > 0) {
-            _examState.update { it.copy(showLeaveConfirm = true) }
-            return false
-        }
         examTimerJob?.cancel()
         _examState.update {
             it.copy(
                 result = null,
-                showLeaveConfirm = false,
                 showWrongOnly = true
             )
         }
         return true
-    }
-
-    fun dismissLeaveConfirm() {
-        _examState.update { it.copy(showLeaveConfirm = false) }
-    }
-
-    /** 确认离开成绩页：剩余待自评题目统一按答错处理，并写入错题本一次。 */
-    fun confirmLeaveExamResult() {
-        val current = _examState.value.result
-        if (current != null && current.pendingCount > 0) {
-            val finalized = finalizePendingAsWrong(current)
-            persistExamWrites(finalized.items)
-            _examState.update {
-                it.copy(
-                    result = null,
-                    lastResult = finalized,
-                    showLeaveConfirm = false,
-                    showWrongOnly = true
-                )
-            }
-        } else {
-            _examState.update { it.copy(result = null, showLeaveConfirm = false) }
-        }
     }
 
     private fun persistExamWrites(items: List<ExamItemResult>) {

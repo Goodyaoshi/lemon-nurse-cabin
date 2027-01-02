@@ -316,19 +316,12 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                 ExamResultScreen(
                                     result = examState.result,
                                     showWrongOnly = examState.showWrongOnly,
-                                    showLeaveConfirm = examState.showLeaveConfirm,
-                                    onSelfAssess = viewModel::assessExamSubjective,
                                     onFilterChange = viewModel::setExamResultFilter,
                                     onFinish = {
                                         if (viewModel.finishExamResult()) {
                                             navController.popBackStack()
                                         }
-                                    },
-                                    onConfirmLeave = {
-                                        viewModel.confirmLeaveExamResult()
-                                        navController.popBackStack()
-                                    },
-                                    onDismissLeave = viewModel::dismissLeaveConfirm
+                                    }
                                 )
                             }
                         }
@@ -342,7 +335,6 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                     onAgain = viewModel::practiceAgain,
                                     onSubmitObjective = viewModel::submitPracticeObjective,
                                     onUpdateMultiSelection = viewModel::updatePracticeMultiSelection,
-                                    onSelfAssess = viewModel::selfAssessPractice,
                                     onPrevious = viewModel::practicePrevious,
                                     onNext = viewModel::practiceNext,
                                     onGoToUnanswered = viewModel::practiceGoToUnanswered,

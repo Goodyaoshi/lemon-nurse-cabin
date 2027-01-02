@@ -344,8 +344,6 @@ fun ExamSetupScreen(
                                         QuestionType.SINGLE -> "单选题"
                                         QuestionType.MULTIPLE -> "多选题"
                                         QuestionType.JUDGE -> "判断题"
-                                        QuestionType.SHORT -> "简答题"
-                                        QuestionType.CASE -> "案例分析题"
                                     }
                                     add("$label 缺 $missing 题")
                                 }
@@ -393,9 +391,7 @@ fun ExamSetupScreen(
                         ) {
                             Text(
                                 text = "${lastResult.earnedScore} / ${lastResult.totalScore} 分 · ${
-                                    if (lastResult.pendingCount > 0) {
-                                        "待自评 ${lastResult.pendingCount} 题"
-                                    } else if (lastResult.passed) {
+                                    if (lastResult.passed) {
                                         "合格"
                                     } else {
                                         "未合格"

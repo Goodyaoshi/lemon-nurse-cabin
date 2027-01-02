@@ -11,5 +11,6 @@ import kotlinx.serialization.Serializable
 data class PracticeResponse(
     val userAnswer: String,
     val isCorrect: Boolean,
+    // 题库已无主观题，新作答恒为 false；保留字段以兼容旧版本断点 JSON 的反序列化。
     val selfAssessed: Boolean = false
 )

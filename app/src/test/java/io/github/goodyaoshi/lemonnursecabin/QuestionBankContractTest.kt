@@ -49,8 +49,6 @@ class QuestionBankContractTest {
         assertEquals(1943, typeCounts[QuestionType.SINGLE.code])
         assertEquals(696, typeCounts[QuestionType.MULTIPLE.code])
         assertEquals(1961, typeCounts[QuestionType.JUDGE.code])
-        assertEquals(null, typeCounts[QuestionType.SHORT.code])
-        assertEquals(null, typeCounts[QuestionType.CASE.code])
         assertEquals(62, dtos.map { it.subject to it.chapter }.toSet().size)
         assertTrue("题库不应再有 needs_review 标记", dtos.none { it.needsReview })
     }
@@ -84,11 +82,16 @@ class QuestionBankContractTest {
     }
 
     @Test
-    fun bank_hasNoSubjectiveQuestions() {
+    fun bank_hasOnlyObjectiveTypes() {
         val dtos = loadDtos()
+        val validTypes = setOf(
+            QuestionType.SINGLE.code,
+            QuestionType.MULTIPLE.code,
+            QuestionType.JUDGE.code
+        )
         assertTrue(
-            "正式考试题型仅含单选、多选、判断，题库不应再有简答题或案例分析题",
-            dtos.none { it.type == QuestionType.SHORT.code || it.type == QuestionType.CASE.code }
+            "正式考试题型仅含单选、多选、判断，题库不应再有其他题型",
+            dtos.all { it.type in validTypes }
         )
     }
 }

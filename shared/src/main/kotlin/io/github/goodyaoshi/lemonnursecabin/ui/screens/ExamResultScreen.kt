@@ -20,17 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +46,6 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.ExplanationCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.OptionCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PrimaryActionButton
 import io.github.goodyaoshi.lemonnursecabin.ui.components.QuestionBadges
-import io.github.goodyaoshi.lemonnursecabin.ui.components.ReferenceAnswerCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PlatformBackHandler
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SectionHeader
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatPercent
@@ -65,16 +58,11 @@ import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
 fun ExamResultScreen(
     result: ExamResult?,
     showWrongOnly: Boolean,
-    showLeaveConfirm: Boolean,
-    onSelfAssess: (questionId: String, correct: Boolean) -> Unit,
     onFilterChange: (showWrongOnly: Boolean) -> Unit,
-    onFinish: () -> Unit,
-    onConfirmLeave: () -> Unit,
-    onDismissLeave: () -> Unit
+    onFinish: () -> Unit
 ) {
     val extra = CabinTheme.colors
 
-    // 系统返回与顶部返回、完成按钮一致：有待自评题目时先弹确认，避免绕过错题本写入。
     PlatformBackHandler(onBack = onFinish)
 
     if (result == null) {
@@ -105,7 +93,7 @@ fun ExamResultScreen(
     val reviewItems = if (showWrongOnly) {
         result.wrongItems
     } else {
-        result.items.filter { it.status != ExamItemStatus.PENDING_SELF }
+        result.items
     }
 
     Column(
@@ -123,23 +111,6 @@ fun ExamResultScreen(
         ) {
             item { ResultSummaryCard(result = result) }
             item { ResultSectionBreakdownCard(result = result) }
-
-            if (result.pendingItems.isNotEmpty()) {
-                item {
-                    Spacer(Modifier.height(4.dp))
-                    SectionHeader(
-                        title = "主观题待自评",
-                        subtitle = "对照参考答案与评分要点，答对得满分，答错得 0 分"
-                    )
-                }
-                items(result.pendingItems, key = { "pending-${it.question.id}" }) { item ->
-                    ExamReviewCard(
-                        item = item,
-                        pending = true,
-                        onSelfAssess = onSelfAssess
-                    )
-                }
-            }
 
             item {
                 Spacer(Modifier.height(4.dp))
@@ -181,11 +152,7 @@ fun ExamResultScreen(
                 }
             } else {
                 items(reviewItems, key = { "review-${it.question.id}" }) { item ->
-                    ExamReviewCard(
-                        item = item,
-                        pending = item.status == ExamItemStatus.PENDING_SELF,
-                        onSelfAssess = onSelfAssess
-                    )
+                    ExamReviewCard(item = item)
                 }
             }
 
@@ -199,58 +166,12 @@ fun ExamResultScreen(
             }
         }
     }
-
-    if (showLeaveConfirm) {
-        AlertDialog(
-            onDismissRequest = onDismissLeave,
-            containerColor = extra.paper,
-            shape = RoundedCornerShape(24.dp),
-            title = {
-                Text(
-                    text = "还有 ${result.pendingCount} 题待自评",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = "离开后将按答错处理，这些题目记 0 分，并写入错题本一次。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 22.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onConfirmLeave,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Text("确认离开")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissLeave) {
-                    Text("继续自评", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        )
-    }
 }
 
 @Composable
 private fun ResultSummaryCard(result: ExamResult) {
     val extra = CabinTheme.colors
-    val pending = result.pendingCount > 0
-    val statusText = when {
-        pending && result.passed -> "待自评 · 暂定合格"
-        pending -> "待自评 · 暂定未合格"
-        result.passed -> "合格"
-        else -> "未合格"
-    }
+    val statusText = if (result.passed) "合格" else "未合格"
     val statusColor = if (result.passed) extra.success else extra.danger
     val statusSoft = if (result.passed) extra.successSoft else extra.dangerSoft
 
@@ -326,11 +247,6 @@ private fun ResultSummaryCard(result: ExamResult) {
             ResultMetric(
                 label = "未答",
                 value = result.unansweredCount.toString(),
-                modifier = Modifier.weight(1f)
-            )
-            ResultMetric(
-                label = "待自评",
-                value = result.pendingCount.toString(),
                 modifier = Modifier.weight(1f)
             )
             ResultMetric(
@@ -435,11 +351,7 @@ private fun ResultMetric(
 }
 
 @Composable
-private fun ExamReviewCard(
-    item: ExamItemResult,
-    pending: Boolean,
-    onSelfAssess: (questionId: String, correct: Boolean) -> Unit
-) {
+private fun ExamReviewCard(item: ExamItemResult) {
     val extra = CabinTheme.colors
     val question = item.question
     val type = QuestionType.fromCode(question.type)
@@ -453,7 +365,7 @@ private fun ExamReviewCard(
                 QuestionBadges(question = question)
             }
             Spacer(Modifier.width(8.dp))
-            StatusPill(item = item, pending = pending)
+            StatusPill(item = item)
         }
         Spacer(Modifier.height(11.dp))
         Text(
@@ -507,24 +419,13 @@ private fun ExamReviewCard(
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "正确答案：${question.answer}",
-                style = MaterialTheme.typography.titleSmall,
-                color = extra.success,
-                fontWeight = FontWeight.SemiBold
-            )
+            // 正确答案已通过选项绿色高亮表达，不再重复文字提示。
         } else if (type == QuestionType.JUDGE) {
             Text(
                 text = "正确答案：${question.answer}",
                 style = MaterialTheme.typography.titleSmall,
                 color = extra.success,
                 fontWeight = FontWeight.SemiBold
-            )
-        } else {
-            ReferenceAnswerCard(
-                answer = question.answer,
-                scoringPoints = question.scoringPoints
             )
         }
 
@@ -562,74 +463,29 @@ private fun ExamReviewCard(
                 modifier = Modifier.weight(1f)
             )
         }
-
-        if (pending && item.status == ExamItemStatus.PENDING_SELF) {
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { onSelfAssess(item.question.id, false) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    border = BorderStroke(1.dp, extra.danger),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = extra.danger)
-                ) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("我答错了", style = MaterialTheme.typography.labelLarge)
-                }
-                Button(
-                    onClick = { onSelfAssess(item.question.id, true) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("我答对了", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
     }
 }
 
 @Composable
-private fun StatusPill(item: ExamItemResult, pending: Boolean) {
+private fun StatusPill(item: ExamItemResult) {
     val extra = CabinTheme.colors
     val text: String
     val color: Color
     val soft: Color
-    when {
-        pending && item.status == ExamItemStatus.PENDING_SELF -> {
-            text = "待自评"
-            color = extra.amber
-            soft = extra.amberSoft
-        }
-
-        item.status == ExamItemStatus.UNANSWERED -> {
+    when (item.status) {
+        ExamItemStatus.UNANSWERED -> {
             text = "未作答"
             color = extra.amber
             soft = extra.amberSoft
         }
 
-        item.status == ExamItemStatus.WRONG -> {
+        ExamItemStatus.WRONG -> {
             text = "答错"
             color = extra.danger
             soft = extra.dangerSoft
         }
 
-        item.status == ExamItemStatus.CORRECT -> {
+        ExamItemStatus.CORRECT -> {
             text = "答对"
             color = extra.success
             soft = extra.successSoft

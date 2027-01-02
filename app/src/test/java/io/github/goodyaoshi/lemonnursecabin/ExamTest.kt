@@ -13,9 +13,7 @@ import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamItemStatus
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamPaper
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamQuestion
-import io.github.goodyaoshi.lemonnursecabin.domain.applySelfAssessment
 import io.github.goodyaoshi.lemonnursecabin.domain.assembleExam
-import io.github.goodyaoshi.lemonnursecabin.domain.finalizePendingAsWrong
 import io.github.goodyaoshi.lemonnursecabin.domain.gradeExam
 import io.github.goodyaoshi.lemonnursecabin.domain.planExamAnswerWrites
 import io.github.goodyaoshi.lemonnursecabin.domain.previewExam
@@ -46,11 +44,6 @@ class ExamTest {
             listOf("A. 甲", "B. 乙", "C. 丙", "D. 丁")
         } else {
             emptyList()
-        },
-        scoringPoints: List<String> = if (type == QuestionType.SHORT || type == QuestionType.CASE) {
-            listOf("评分要点一", "评分要点二")
-        } else {
-            emptyList()
         }
     ): QuestionEntity = QuestionEntity(
         id = id,
@@ -64,7 +57,7 @@ class ExamTest {
         options = options,
         answer = answer,
         explanation = "测试解析 $id",
-        scoringPoints = scoringPoints,
+        scoringPoints = emptyList(),
         source = "样例题库",
         needsReview = false,
         orderIndex = 0
@@ -302,10 +295,8 @@ class ExamTest {
         assertEquals(3, result.correctCount)
         assertEquals(1, result.wrongCount)
         assertEquals(0, result.unansweredCount)
-        assertEquals(0, result.pendingCount)
         assertEquals(4, result.answeredCount)
         assertEquals(1, result.wrongItems.size)
-        assertTrue(result.pendingItems.isEmpty())
 
         val multipleSection = result.sectionResults.first { it.type == QuestionType.MULTIPLE }
         assertEquals(1, multipleSection.totalCount)
@@ -313,13 +304,12 @@ class ExamTest {
         assertEquals(2, multipleSection.totalPoints)
         assertEquals(2, multipleSection.earnedPoints)
 
-        assertTrue(result.items.none { it.status == ExamItemStatus.PENDING_SELF })
     }
 
     @Test
     fun examResult_passBoundary_isCorrectForStandardAndDegradedPapers() {
         val q1 = question("p1", QuestionType.SINGLE, answer = "B")
-        val q2 = question("p2", QuestionType.SHORT, answer = "参考答案")
+        val q2 = question("p2", QuestionType.MULTIPLE, answer = "AB")
 
         val standardPassPaper = paperOf(ExamQuestion(q1, 210), ExamQuestion(q2, 90))
         assertEquals(300, standardPassPaper.totalScore)
@@ -375,59 +365,6 @@ class ExamTest {
     }
 
     @Test
-    fun selfAssessment_updatesScoreAndIsIdempotent() {
-        val single = question("s1", QuestionType.SINGLE, answer = "B")
-        val short = question("sh1", QuestionType.SHORT, answer = "参考答案")
-        val case = question("ca1", QuestionType.CASE, answer = "案例答案")
-        val paper = paperOf(
-            ExamQuestion(single, 2),
-            ExamQuestion(short, 10),
-            ExamQuestion(case, 20)
-        )
-        val graded = gradeExam(
-            paper = paper,
-            answers = mapOf(
-                "s1" to "B",
-                "sh1" to "简答作答",
-                "ca1" to "案例作答"
-            ),
-            startedAtMillis = 0L,
-            submittedAtMillis = 1000L,
-            autoSubmitted = false
-        )
-        assertEquals(32, graded.totalScore)
-        assertEquals(23, graded.passScore)
-        assertEquals(2, graded.earnedScore)
-        assertEquals(2, graded.pendingCount)
-        assertFalse(graded.passed)
-
-        val afterShort = applySelfAssessment(graded, "sh1", true)
-        assertEquals(12, afterShort.earnedScore)
-        assertEquals(1, afterShort.pendingCount)
-        assertEquals(2, afterShort.correctCount)
-        assertFalse(afterShort.passed)
-
-        val repeated = applySelfAssessment(afterShort, "sh1", true)
-        assertEquals(afterShort, repeated)
-        assertEquals(12, repeated.earnedScore)
-        assertEquals(1, repeated.pendingCount)
-
-        val repeatedWrong = applySelfAssessment(afterShort, "sh1", false)
-        assertEquals(afterShort, repeatedWrong)
-
-        val afterCaseWrong = applySelfAssessment(afterShort, "ca1", false)
-        assertEquals(12, afterCaseWrong.earnedScore)
-        assertEquals(0, afterCaseWrong.pendingCount)
-        assertEquals(1, afterCaseWrong.wrongCount)
-        assertFalse(afterCaseWrong.passed)
-
-        val afterCaseCorrect = applySelfAssessment(afterShort, "ca1", true)
-        assertEquals(32, afterCaseCorrect.earnedScore)
-        assertEquals(0, afterCaseCorrect.pendingCount)
-        assertTrue(afterCaseCorrect.passed)
-    }
-
-    @Test
     fun remainingSeconds_handlesBeforeAtAndAfterDeadline() {
         assertEquals(6L, remainingSeconds(deadlineMillis = 10_000L, nowMillis = 4_000L))
         assertEquals(0L, remainingSeconds(deadlineMillis = 10_000L, nowMillis = 10_000L))
@@ -457,17 +394,15 @@ class ExamTest {
     fun planExamAnswerWrites_recordsEachQuestionAtMostOnce() {
         val single = question("s1", QuestionType.SINGLE, answer = "B")
         val wrongSingle = question("s2", QuestionType.SINGLE, answer = "B")
-        val short = question("sh1", QuestionType.SHORT, answer = "参考答案")
-        val case = question("ca1", QuestionType.CASE, answer = "案例答案")
+        val judge = question("j1", QuestionType.JUDGE, answer = "正确")
         val paper = paperOf(
             ExamQuestion(single, 2),
             ExamQuestion(wrongSingle, 2),
-            ExamQuestion(short, 10),
-            ExamQuestion(case, 20)
+            ExamQuestion(judge, 1)
         )
         val graded = gradeExam(
             paper = paper,
-            answers = mapOf("s1" to "B", "s2" to "A", "sh1" to "简答作答"),
+            answers = mapOf("s1" to "B", "s2" to "A", "j1" to "正确"),
             startedAtMillis = 0L,
             submittedAtMillis = 1000L,
             autoSubmitted = false
@@ -476,56 +411,15 @@ class ExamTest {
         val firstPlan = planExamAnswerWrites(graded.items, emptySet())
         assertEquals(3, firstPlan.size)
         assertEquals(
-            setOf("s1", "s2", "ca1"),
+            setOf("s1", "s2", "j1"),
             firstPlan.map { it.question.id }.toSet()
         )
         assertTrue(firstPlan.first { it.question.id == "s1" }.isCorrect)
         assertFalse(firstPlan.first { it.question.id == "s2" }.isCorrect)
-        assertFalse(firstPlan.first { it.question.id == "ca1" }.isCorrect)
-        assertTrue(firstPlan.none { it.question.id == "sh1" })
+        assertTrue(firstPlan.first { it.question.id == "j1" }.isCorrect)
 
-        val recordedIds = firstPlan.map { it.question.id }.toMutableSet()
+        val recordedIds = firstPlan.map { it.question.id }.toSet()
         assertTrue(planExamAnswerWrites(graded.items, recordedIds).isEmpty())
-
-        val assessedCorrect = applySelfAssessment(graded, "sh1", true)
-        val shortItem = assessedCorrect.items.first { it.question.id == "sh1" }
-        val shortPlan = planExamAnswerWrites(listOf(shortItem), recordedIds)
-        assertEquals(1, shortPlan.size)
-        assertTrue(shortPlan.first().isCorrect)
-        recordedIds.add("sh1")
-        assertTrue(planExamAnswerWrites(listOf(shortItem), recordedIds).isEmpty())
-
-        val repeatedAssessment = applySelfAssessment(assessedCorrect, "sh1", true)
-        assertEquals(assessedCorrect, repeatedAssessment)
-        val repeatedItem = repeatedAssessment.items.first { it.question.id == "sh1" }
-        assertTrue(planExamAnswerWrites(listOf(repeatedItem), recordedIds).isEmpty())
-    }
-
-    @Test
-    fun finalizePendingAsWrong_marksPendingWrongAndRecordsOnce() {
-        val short = question("sh1", QuestionType.SHORT, answer = "参考答案")
-        val case = question("ca1", QuestionType.CASE, answer = "案例答案")
-        val paper = paperOf(ExamQuestion(short, 10), ExamQuestion(case, 20))
-        val graded = gradeExam(
-            paper = paper,
-            answers = mapOf("sh1" to "简答作答", "ca1" to "案例作答"),
-            startedAtMillis = 0L,
-            submittedAtMillis = 1000L,
-            autoSubmitted = false
-        )
-        assertEquals(2, graded.pendingCount)
-
-        val finalized = finalizePendingAsWrong(graded)
-        assertEquals(0, finalized.pendingCount)
-        assertEquals(2, finalized.wrongCount)
-        assertEquals(0, finalized.earnedScore)
-        assertTrue(finalized.items.all { it.status == ExamItemStatus.WRONG })
-
-        val plan = planExamAnswerWrites(finalized.items, emptySet())
-        assertEquals(2, plan.size)
-        assertTrue(plan.all { !it.isCorrect })
-        val recorded = plan.map { it.question.id }.toSet()
-        assertTrue(planExamAnswerWrites(finalized.items, recorded).isEmpty())
     }
 
     @Test
@@ -561,7 +455,6 @@ class ExamTest {
         assertFalse(result.passed)
         assertTrue(result.items.isEmpty())
         assertTrue(result.wrongItems.isEmpty())
-        assertTrue(result.pendingItems.isEmpty())
         assertEquals(3, result.sectionResults.size)
         assertTrue(
             result.sectionResults.all {
@@ -644,6 +537,6 @@ class ExamTest {
         assertNotNull(ExamConfig.sections.firstOrNull { it.type == QuestionType.SINGLE })
         assertNotNull(ExamConfig.sections.firstOrNull { it.type == QuestionType.MULTIPLE })
         assertNotNull(ExamConfig.sections.firstOrNull { it.type == QuestionType.JUDGE })
-        assertTrue(ExamConfig.sections.none { it.type == QuestionType.SHORT || it.type == QuestionType.CASE })
+        // 模考仅包含三种客观题（单选 / 多选 / 判断），与题库一致。
     }
 }

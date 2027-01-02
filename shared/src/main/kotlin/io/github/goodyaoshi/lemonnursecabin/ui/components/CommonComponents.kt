@@ -241,8 +241,6 @@ fun typeBadgeColors(typeCode: String?): Pair<Color, Color> {
         QuestionType.SINGLE -> extra.infoSoft to extra.info
         QuestionType.MULTIPLE -> extra.amberSoft to extra.amber
         QuestionType.JUDGE -> extra.lemonSoft to extra.onLemonSoft
-        QuestionType.SHORT -> extra.successSoft to extra.success
-        QuestionType.CASE -> extra.amberSoft to extra.amber
         null -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
@@ -665,50 +663,6 @@ fun JudgeOptionCard(
 }
 
 @Composable
-fun FeedbackBanner(
-    correct: Boolean,
-    text: String,
-    modifier: Modifier = Modifier,
-    detail: String? = null
-) {
-    val extra = CabinTheme.colors
-    val background = if (correct) extra.successSoft else extra.dangerSoft
-    val foreground = if (correct) extra.success else extra.danger
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(background)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Icon(
-            imageVector = if (correct) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
-            contentDescription = null,
-            tint = foreground,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(21.dp)
-        )
-        Column(modifier = Modifier.padding(start = 10.dp)) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall,
-                color = foreground
-            )
-            if (!detail.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun ExplanationCard(
     explanation: String,
     modifier: Modifier = Modifier
@@ -745,93 +699,6 @@ fun ExplanationCard(
             color = MaterialTheme.colorScheme.onSurface,
             lineHeight = 23.sp
         )
-    }
-}
-
-@Composable
-fun ReferenceAnswerCard(
-    answer: String,
-    scoringPoints: List<String>,
-    modifier: Modifier = Modifier,
-    title: String = "参考答案"
-) {
-    val extra = CabinTheme.colors
-    CabinCard(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(extra.successSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                    contentDescription = null,
-                    tint = extra.success,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 9.dp)
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = answer,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            lineHeight = 24.sp
-        )
-        if (scoringPoints.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(CabinTheme.colors.cardBorder)
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "评分要点",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(8.dp))
-            scoringPoints.forEachIndexed { index, point ->
-                Row(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(21.dp)
-                            .clip(CircleShape)
-                            .background(extra.lemonSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${index + 1}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = extra.onLemonSoft,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        text = point,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 9.dp),
-                        lineHeight = 22.sp
-                    )
-                }
-            }
-        }
     }
 }
 

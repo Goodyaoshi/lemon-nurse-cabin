@@ -75,8 +75,7 @@ enum class ExamItemStatus {
     UNANSWERED,
     ANSWERED,
     CORRECT,
-    WRONG,
-    PENDING_SELF
+    WRONG
 }
 
 data class ExamItemResult(
@@ -87,7 +86,6 @@ data class ExamItemResult(
 ) {
     val question: QuestionEntity get() = examQuestion.question
     val points: Int get() = examQuestion.points
-    val isObjective: Boolean get() = AnswerGrader.isObjectiveType(examQuestion.question.type)
     val isUnanswered: Boolean get() = status == ExamItemStatus.UNANSWERED
 }
 
@@ -115,7 +113,6 @@ data class ExamResult(
     val correctCount: Int get() = items.count { it.status == ExamItemStatus.CORRECT }
     val wrongCount: Int get() = items.count { it.status == ExamItemStatus.WRONG }
     val unansweredCount: Int get() = items.count { it.status == ExamItemStatus.UNANSWERED }
-    val pendingCount: Int get() = items.count { it.status == ExamItemStatus.PENDING_SELF }
     val gradedCount: Int
         get() = items.count {
             it.status == ExamItemStatus.CORRECT ||
@@ -128,8 +125,6 @@ data class ExamResult(
         get() = items.filter {
             it.status == ExamItemStatus.WRONG || it.status == ExamItemStatus.UNANSWERED
         }
-    val pendingItems: List<ExamItemResult>
-        get() = items.filter { it.status == ExamItemStatus.PENDING_SELF }
 
     val sectionResults: List<ExamSectionResult>
         get() = ExamConfig.sections.map { section ->
@@ -299,7 +294,7 @@ fun rebuildExamPaper(
     return ExamPaper(questions = examQuestions, sections = emptyList())
 }
 
-/** 交卷判分：客观题自动判分，主观题有答案待自评，未作答记为 UNANSWERED。 */
+/** 交卷判分：题库仅含客观题（单选 / 多选 / 判断），全部自动判分，未作答记为 UNANSWERED。 */
 fun gradeExam(
     paper: ExamPaper,
     answers: Map<String, String>,
@@ -310,44 +305,17 @@ fun gradeExam(
     val items = paper.questions.map { examQuestion ->
         val question = examQuestion.question
         val userAnswer = answers[question.id].orEmpty().trim()
-        when (QuestionType.fromCode(question.type)) {
-            QuestionType.SINGLE, QuestionType.MULTIPLE, QuestionType.JUDGE -> {
-                if (userAnswer.isBlank()) {
-                    ExamItemResult(
-                        examQuestion = examQuestion,
-                        userAnswer = "",
-                        status = ExamItemStatus.UNANSWERED,
-                        earnedPoints = 0
-                    )
-                } else {
-                    val correct = AnswerGrader.gradeObjective(question, userAnswer)
-                    ExamItemResult(
-                        examQuestion = examQuestion,
-                        userAnswer = userAnswer,
-                        status = if (correct) ExamItemStatus.CORRECT else ExamItemStatus.WRONG,
-                        earnedPoints = if (correct) examQuestion.points else 0
-                    )
-                }
-            }
-
-            QuestionType.SHORT, QuestionType.CASE, null -> {
-                if (userAnswer.isBlank()) {
-                    ExamItemResult(
-                        examQuestion = examQuestion,
-                        userAnswer = "",
-                        status = ExamItemStatus.UNANSWERED,
-                        earnedPoints = 0
-                    )
-                } else {
-                    ExamItemResult(
-                        examQuestion = examQuestion,
-                        userAnswer = userAnswer,
-                        status = ExamItemStatus.PENDING_SELF,
-                        earnedPoints = 0
-                    )
-                }
-            }
-        }
+        val correct = userAnswer.isNotBlank() && AnswerGrader.gradeObjective(question, userAnswer)
+        ExamItemResult(
+            examQuestion = examQuestion,
+            userAnswer = userAnswer,
+            status = when {
+                userAnswer.isBlank() -> ExamItemStatus.UNANSWERED
+                correct -> ExamItemStatus.CORRECT
+                else -> ExamItemStatus.WRONG
+            },
+            earnedPoints = if (correct) examQuestion.points else 0
+        )
     }
     return ExamResult(
         items = items,
@@ -360,53 +328,15 @@ fun gradeExam(
     )
 }
 
-/** 主观题自评：只对 PENDING_SELF 生效，答对得满分、答错得 0 分，重复调用幂等。 */
-fun applySelfAssessment(
-    result: ExamResult,
-    questionId: String,
-    correct: Boolean
-): ExamResult {
-    var changed = false
-    val updatedItems = result.items.map { item ->
-        if (item.question.id != questionId || item.status != ExamItemStatus.PENDING_SELF) {
-            item
-        } else {
-            changed = true
-            item.copy(
-                status = if (correct) ExamItemStatus.CORRECT else ExamItemStatus.WRONG,
-                earnedPoints = if (correct) item.points else 0
-            )
-        }
-    }
-    return if (changed) result.copy(items = updatedItems) else result
-}
-
-/** 离开成绩页时将仍未自评的主观题统一按答错处理。 */
-fun finalizePendingAsWrong(result: ExamResult): ExamResult {
-    var changed = false
-    val updatedItems = result.items.map { item ->
-        if (item.status != ExamItemStatus.PENDING_SELF) {
-            item
-        } else {
-            changed = true
-            item.copy(status = ExamItemStatus.WRONG, earnedPoints = 0)
-        }
-    }
-    return if (changed) result.copy(items = updatedItems) else result
-}
-
 /**
- * 生成待写入现有作答/错题表的计划：跳过待自评与本次考试已写入过的题目，
+ * 生成待写入现有作答/错题表的计划：跳过本次考试已写入过的题目，
  * 确保同一场考试同一道题只写一次。
  */
 fun planExamAnswerWrites(
     items: List<ExamItemResult>,
     alreadyRecordedQuestionIds: Set<String>
 ): List<ExamAnswerWrite> = items
-    .filter { item ->
-        item.status != ExamItemStatus.PENDING_SELF &&
-            item.question.id !in alreadyRecordedQuestionIds
-    }
+    .filter { item -> item.question.id !in alreadyRecordedQuestionIds }
     .map { item ->
         ExamAnswerWrite(
             question = item.question,

@@ -64,7 +64,6 @@ import io.github.goodyaoshi.lemonnursecabin.ui.components.EmptyStateCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.ExplanationCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.HairlineDivider
 import io.github.goodyaoshi.lemonnursecabin.ui.components.QuestionBadges
-import io.github.goodyaoshi.lemonnursecabin.ui.components.ReferenceAnswerCard
 import io.github.goodyaoshi.lemonnursecabin.ui.components.formatShortDate
 import io.github.goodyaoshi.lemonnursecabin.ui.components.optionLetter
 import io.github.goodyaoshi.lemonnursecabin.ui.components.stripOptionPrefix
@@ -594,13 +593,7 @@ private fun WrongQuestionDetailDialog(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = "正确答案：${question.answer}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = extra.success,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        // 正确答案已通过选项绿色高亮表达，不再重复文字提示。
                     }
 
                     QuestionType.JUDGE -> {
@@ -620,12 +613,7 @@ private fun WrongQuestionDetailDialog(
                         }
                     }
 
-                    QuestionType.SHORT, QuestionType.CASE, null -> {
-                        ReferenceAnswerCard(
-                            answer = question.answer,
-                            scoringPoints = question.scoringPoints
-                        )
-                    }
+                    null -> {}
                 }
 
                 Spacer(Modifier.height(14.dp))

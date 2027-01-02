@@ -52,8 +52,6 @@ class GradingTest {
         assertTrue(AnswerGrader.isObjectiveType("single"))
         assertTrue(AnswerGrader.isObjectiveType("multiple"))
         assertTrue(AnswerGrader.isObjectiveType("judge"))
-        assertFalse(AnswerGrader.isObjectiveType("short"))
-        assertFalse(AnswerGrader.isObjectiveType("case"))
         assertFalse(AnswerGrader.isObjectiveType("unknown"))
     }
 
