@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.goodyaoshi.lemonnursecabin.data.local.QuestionEntity
 import io.github.goodyaoshi.lemonnursecabin.data.local.SubjectWrongCount
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
+import io.github.goodyaoshi.lemonnursecabin.data.model.DAILY_GOAL_MAX
+import io.github.goodyaoshi.lemonnursecabin.data.model.DAILY_GOAL_MIN
+import io.github.goodyaoshi.lemonnursecabin.data.model.DailyGoalProgress
 import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeResponse
@@ -13,6 +16,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.repository.CabinRepository
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
 import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
+import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamItemResult
 import io.github.goodyaoshi.lemonnursecabin.domain.applySelfAssessment
@@ -33,10 +37,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** 第二阶段 ViewModel：负责题库初始化、首页统计、刷题会话与继续刷题断点。 */
 class CabinViewModel(
@@ -74,6 +82,26 @@ class CabinViewModel(
 
     val savedExamSession: StateFlow<SavedExamSession?> = repository.savedExamSession
 
+    /** 每日目标完成情况：今日进度、连续打卡与最近 7 天走势，由作答活动与目标值组合而成。 */
+    val dailyProgress: StateFlow<DailyGoalProgress> = combine(
+        repository.dailyActivity,
+        repository.dailyGoal
+    ) { activities, goal ->
+        DailyGoalCalculator.build(goal, activities, LocalDate.now(ZoneId.systemDefault()))
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = DailyGoalProgress(
+            goal = repository.dailyGoal.value,
+            todayAnswered = 0,
+            todayCorrect = 0,
+            streakDays = 0,
+            bestStreak = 0,
+            totalMetDays = 0,
+            week = emptyList()
+        )
+    )
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -98,6 +126,39 @@ class CabinViewModel(
             questions.collect { list ->
                 _examState.update { state -> state.copy(preview = previewExam(list)) }
                 restoreSavedExamIfNeeded(list)
+            }
+        }
+        observeDailyGoalCelebration()
+    }
+
+    /** 调整每日目标（题/天）；非法值由计算器归一化。 */
+    fun updateDailyGoal(goal: Int) {
+        if (goal < DAILY_GOAL_MIN || goal > DAILY_GOAL_MAX) {
+            postMessage("每日目标需在 $DAILY_GOAL_MIN ~ $DAILY_GOAL_MAX 题之间")
+            return
+        }
+        repository.setDailyGoal(goal)
+        postMessage("每日目标已更新为 ${DailyGoalCalculator.normalize(goal)} 题/天")
+    }
+
+    /** 今日首次达成目标时给一句庆祝提示；仅在“未达标 → 达标”转变时触发。 */
+    private fun observeDailyGoalCelebration() {
+        viewModelScope.launch {
+            var celebrated = false
+            dailyProgress.collect { progress ->
+                val met = progress.todayMet
+                if (met && !celebrated) {
+                    celebrated = true
+                    postMessage(
+                        if (progress.streakDays > 1) {
+                            "🎉 今日目标达成！已连续打卡 ${progress.streakDays} 天"
+                        } else {
+                            "🎉 今日目标达成！完成 ${progress.todayAnswered} 题"
+                        }
+                    )
+                } else if (!met) {
+                    celebrated = false
+                }
             }
         }
     }

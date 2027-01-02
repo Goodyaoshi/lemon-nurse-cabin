@@ -60,6 +60,10 @@
 
 **首页与学习状态**
 
+- 🎯 **每日目标**：默认每天 30 题（可在首页一键调整为 10~200 题档位），刷题、错题重练、模考交卷都计入进度；
+  首页「今日目标」卡片用环形进度展示今日完成情况，答完即涨，今天首次达标会弹出庆祝提示。
+- 🔥 **连续打卡与走势**：自动统计连续打卡天数（今天还没刷不“断签”，从昨天连续回数）、最长连续与累计达标天数，
+  并用「最近 7 天」迷你柱状图回顾一周节奏；今天没达标也不会惩罚，继续保持就好。
 - 🏠 **学习概览**：已刷题数、当前错题总数、三科各自进度一屏掌握。
 - ▶️ **继续入口**：未完成的练习与暂停的模拟考试在首页都有提醒并可一键继续；模考页顶部「未完成的模拟考试」卡片同样可继续或放弃并重新组卷（需二次确认）。
 - 🧩 **学习进度落库**：Android 端作答记录、错题、会话快照保存在本地 Room 数据库与 SharedPreferences；
@@ -292,7 +296,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 - KSP 2.0.21-1.0.28
 - Android Gradle Plugin 8.7.3 / Gradle 8.9
 - Windows 打包：Compose Desktop `jpackage`（MSI / 便携版 exe，Windows 主机上构建）
-- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`ExamAndUsabilityFlowTest`、`DesktopRepositoryTest`）
+- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`ExamAndUsabilityFlowTest`、`DesktopRepositoryTest`、`DailyGoalCalculatorTest`、`DailyGoalRepositoryTest`）
 
 ---
 
@@ -385,7 +389,7 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试（Android 37 项 + 桌面端 15 项）：
+运行单元测试（Android 37 项 + 桌面端 25 项）：
 
 ```bash
 ./gradlew :app:testDebugUnitTest :desktop:test
@@ -403,7 +407,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.8.1
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.9.0
 ```
 
 产物位置：
@@ -448,7 +452,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.8.1`（tag `v1.8.1`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.9.0`（tag `v1.9.0`）；CI 构建时由 tag 覆盖 |
 
 ---
 

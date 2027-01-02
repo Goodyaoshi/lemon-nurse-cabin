@@ -14,18 +14,24 @@ import io.github.goodyaoshi.lemonnursecabin.data.local.WrongQuestionDao
 import io.github.goodyaoshi.lemonnursecabin.data.local.WrongQuestionEntity
 import io.github.goodyaoshi.lemonnursecabin.data.local.WrongQuestionWithQuestion
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
+import io.github.goodyaoshi.lemonnursecabin.data.model.DEFAULT_DAILY_GOAL
+import io.github.goodyaoshi.lemonnursecabin.data.model.DailyActivity
 import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionDto
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.SubjectProgress
 import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
+import io.github.goodyaoshi.lemonnursecabin.data.model.aggregateDailyActivity
 import io.github.goodyaoshi.lemonnursecabin.data.model.toEntity
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankConfig
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankException
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankSource
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankValidator
+import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -47,6 +53,26 @@ class CabinRepository(
     private val studyProgressDao: StudyProgressDao = database.studyProgressDao()
 
     private val seedMutex = Mutex()
+
+    /** 每日目标（题/天），存 SharedPreferences，随保存立即生效。 */
+    private val _dailyGoal = MutableStateFlow(
+        seedPreferences.getInt(KEY_DAILY_GOAL, DEFAULT_DAILY_GOAL)
+    )
+    val dailyGoal: StateFlow<Int> = _dailyGoal.asStateFlow()
+
+    /**
+     * 最近 40 天的按日作答活动（本地自然日口径），供每日目标与连续打卡统计。
+     * 直接复用已有的作答流水表 answer_records，不额外建表。
+     */
+    val dailyActivity: Flow<List<DailyActivity>> = answerRecordDao
+        .observeSince(System.currentTimeMillis() - DAILY_ACTIVITY_WINDOW_MILLIS)
+        .map { records -> aggregateDailyActivity(records.map { it.timestamp to it.isCorrect }) }
+
+    fun setDailyGoal(goal: Int) {
+        val normalized = DailyGoalCalculator.normalize(goal)
+        _dailyGoal.value = normalized
+        seedPreferences.edit().putInt(KEY_DAILY_GOAL, normalized).apply()
+    }
 
     val questions: Flow<List<QuestionEntity>> = questionDao.observeAll()
 
@@ -226,5 +252,7 @@ class CabinRepository(
     private companion object {
         const val KEY_BANK_VERSION = "question_bank_version"
         const val KEY_BANK_COUNT = "question_bank_count"
+        const val KEY_DAILY_GOAL = "daily_goal"
+        const val DAILY_ACTIVITY_WINDOW_MILLIS = 40L * 24 * 60 * 60 * 1000
     }
 }

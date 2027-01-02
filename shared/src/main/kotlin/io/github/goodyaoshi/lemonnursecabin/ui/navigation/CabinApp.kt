@@ -109,6 +109,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
     val wrongSubjectCounts by viewModel.wrongSubjectCounts.collectAsStateWithLifecycle()
     val savedSession by viewModel.savedSession.collectAsStateWithLifecycle()
     val savedExamSession by viewModel.savedExamSession.collectAsStateWithLifecycle()
+    val dailyProgress by viewModel.dailyProgress.collectAsStateWithLifecycle()
     val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
     val pendingMasteredQuestionId by viewModel.pendingMasteredQuestionId.collectAsStateWithLifecycle()
     val examState by viewModel.examState.collectAsStateWithLifecycle()
@@ -197,6 +198,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                             AdaptiveContent(maxWidth = AdaptiveWidths.Home) {
                                 HomeScreen(
                                     stats = stats,
+                                    dailyProgress = dailyProgress,
                                     savedSession = savedSession,
                                     savedExam = savedExamSession,
                                     onContinuePractice = {
@@ -213,7 +215,8 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                         } else {
                                             navigateToTab(Routes.EXAM)
                                         }
-                                    }
+                                    },
+                                    onUpdateDailyGoal = viewModel::updateDailyGoal
                                 )
                             }
                         }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,28 +24,40 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
+import io.github.goodyaoshi.lemonnursecabin.data.model.DAILY_GOAL_PRESETS
+import io.github.goodyaoshi.lemonnursecabin.data.model.DailyGoalProgress
 import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.QuestionType
@@ -52,9 +65,11 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.SubjectProgress
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
+import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.LocalWindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.adaptive.WindowLayout
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinCard
+import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinFilterChip
 import io.github.goodyaoshi.lemonnursecabin.ui.components.CabinProgressBar
 import io.github.goodyaoshi.lemonnursecabin.ui.components.PillTag
 import io.github.goodyaoshi.lemonnursecabin.ui.components.SectionHeader
@@ -66,17 +81,20 @@ import io.github.goodyaoshi.lemonnursecabin.ui.theme.LeafGreenDark
 @Composable
 fun HomeScreen(
     stats: HomeStats,
+    dailyProgress: DailyGoalProgress,
     savedSession: SavedPracticeSession?,
     savedExam: SavedExamSession?,
     onContinuePractice: () -> Unit,
     onStartPractice: () -> Unit,
-    onResumeExam: () -> Unit
+    onResumeExam: () -> Unit,
+    onUpdateDailyGoal: (Int) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val subjects = stats.subjects.ifEmpty {
         Subject.entries.map { SubjectProgress(it.label, 0, 0, 0, 0) }
     }
     val expanded = LocalWindowLayout.current == WindowLayout.Expanded
+    var showGoalDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -112,6 +130,11 @@ fun HomeScreen(
                     StatsGrid(stats = stats)
                 }
                 Column(modifier = Modifier.weight(1f)) {
+                    DailyGoalCard(
+                        progress = dailyProgress,
+                        onAdjust = { showGoalDialog = true }
+                    )
+                    Spacer(Modifier.height(24.dp))
                     SectionHeader(title = "科目进度", subtitle = "三科并进，不留短板")
                     Spacer(Modifier.height(12.dp))
                     subjects.forEachIndexed { index, subject ->
@@ -129,6 +152,11 @@ fun HomeScreen(
                 onStartPractice = onStartPractice
             )
             Spacer(Modifier.height(24.dp))
+            DailyGoalCard(
+                progress = dailyProgress,
+                onAdjust = { showGoalDialog = true }
+            )
+            Spacer(Modifier.height(24.dp))
             SectionHeader(title = "学习概览", subtitle = "每一步都算数，保持自己的节奏")
             Spacer(Modifier.height(12.dp))
             StatsGrid(stats = stats)
@@ -143,6 +171,17 @@ fun HomeScreen(
             HomeTipCard()
         }
         Spacer(Modifier.height(28.dp))
+    }
+
+    if (showGoalDialog) {
+        DailyGoalDialog(
+            currentGoal = dailyProgress.goal,
+            onConfirm = { goal ->
+                showGoalDialog = false
+                onUpdateDailyGoal(goal)
+            },
+            onDismiss = { showGoalDialog = false }
+        )
     }
 }
 
@@ -610,4 +649,283 @@ private fun SubjectProgressCard(progress: SubjectProgress, accentIndex: Int) {
             )
         }
     }
+}
+
+// ------------------------------ 每日目标 ------------------------------
+
+/** 今日目标卡片：环形进度 + 打卡统计 + 最近 7 天走势，达标后转为庆祝态。 */
+@Composable
+private fun DailyGoalCard(
+    progress: DailyGoalProgress,
+    onAdjust: () -> Unit
+) {
+    val extra = CabinTheme.colors
+    val met = progress.todayMet
+    val accent = if (met) extra.success else extra.lemon
+    val soft = if (met) extra.successSoft else extra.lemonSoft
+
+    CabinCard(contentPadding = PaddingValues(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(soft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (met) Icons.Rounded.TaskAlt else Icons.Rounded.TrackChanges,
+                    contentDescription = null,
+                    tint = if (met) extra.success else LeafGreenDark,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 11.dp)
+            ) {
+                Text(
+                    text = "今日目标",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = if (met) "今日目标已达成，继续保持！" else "刷题、错题重练、模考都算进度",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(
+                onClick = onAdjust,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "调整",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GoalRing(
+                fraction = progress.todayFraction,
+                label = "${progress.todayAnswered}/${progress.goal}",
+                accent = accent,
+                track = soft,
+                modifier = Modifier.size(84.dp)
+            )
+            Spacer(Modifier.width(18.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "今日已答 ${progress.todayAnswered} 题" +
+                        (progress.todayAccuracyPercent?.let { " · 答对率 ${formatPercent(it)}" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = extra.amber,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "连续打卡 ${progress.streakDays} 天",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 3.dp)
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "最长连续 ${progress.bestStreak} 天 · 累计达标 ${progress.totalMetDays} 天",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        WeekBars(
+            bars = progress.week,
+            goal = progress.goal,
+            accent = accent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(76.dp)
+        )
+    }
+}
+
+/** 环形进度：中间显示 今日已答/目标。 */
+@Composable
+private fun GoalRing(
+    fraction: Float,
+    label: String,
+    accent: Color,
+    track: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val stroke = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(
+                color = track,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = stroke
+            )
+            if (fraction > 0f) {
+                drawArc(
+                    color = accent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * fraction,
+                    useCenter = false,
+                    style = stroke
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/** 最近 7 天迷你柱状图：达标日高亮，虚线示意目标水平；下方为星期标签。 */
+@Composable
+private fun WeekBars(
+    bars: List<io.github.goodyaoshi.lemonnursecabin.data.model.DailyBar>,
+    goal: Int,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val extra = CabinTheme.colors
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val todayEpoch = bars.lastOrNull()?.epochDay
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            val maxCount = maxOf(goal, bars.maxOfOrNull { it.answered } ?: 0, 1)
+            bars.forEach { bar ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(0.92f),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    val fraction = (bar.answered.toFloat() / maxCount).coerceIn(0.04f, 1f)
+                    val met = goal in 1..bar.answered
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(fraction)
+                            .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                            .background(if (met) accent else muted)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            bars.forEach { bar ->
+                Text(
+                    text = if (bar.epochDay == todayEpoch) "今天" else DailyGoalCalculator.weekdayLabel(bar.epochDay),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = labelColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "最近 7 天 · 虚线为每日目标水平",
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor.copy(alpha = 0.8f)
+        )
+    }
+}
+
+/** 调整每日目标：预设档位一键选择，确认后立即生效。 */
+@Composable
+private fun DailyGoalDialog(
+    currentGoal: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selected by remember { mutableStateOf(currentGoal) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("每日目标") },
+        text = {
+            Column {
+                Text(
+                    text = "每天刷多少题算达标？目标只是提醒，不是负担。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DAILY_GOAL_PRESETS.take(3).forEach { preset ->
+                        CabinFilterChip(
+                            text = "$preset 题",
+                            selected = selected == preset,
+                            onClick = { selected = preset },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DAILY_GOAL_PRESETS.drop(3).forEach { preset ->
+                        CabinFilterChip(
+                            text = "$preset 题",
+                            selected = selected == preset,
+                            onClick = { selected = preset },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "当前目标：$currentGoal 题/天 → 新目标：$selected 题/天",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selected) },
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
 }

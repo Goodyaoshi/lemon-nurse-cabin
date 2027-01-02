@@ -5,10 +5,14 @@ import io.github.goodyaoshi.lemonnursecabin.data.local.StudyProgressEntity
 import io.github.goodyaoshi.lemonnursecabin.data.local.SubjectWrongCount
 import io.github.goodyaoshi.lemonnursecabin.data.local.WrongQuestionEntity
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
+import io.github.goodyaoshi.lemonnursecabin.data.model.DEFAULT_DAILY_GOAL
+import io.github.goodyaoshi.lemonnursecabin.data.model.DailyActivity
 import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.Subject
 import io.github.goodyaoshi.lemonnursecabin.data.model.SubjectProgress
 import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
+import io.github.goodyaoshi.lemonnursecabin.data.model.aggregateDailyActivity
+import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import io.github.goodyaoshi.lemonnursecabin.data.model.toEntity
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankException
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankSource
@@ -16,6 +20,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankValidator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -44,6 +49,8 @@ class CabinRepository(
     private val _questions = MutableStateFlow<List<QuestionEntity>>(emptyList())
     private val _progress = MutableStateFlow<Map<String, StudyProgressEntity>>(emptyMap())
     private val _wrong = MutableStateFlow<Map<String, WrongQuestionEntity>>(emptyMap())
+    private val _answerLog = MutableStateFlow<List<AnswerLogEntry>>(emptyList())
+    private val _dailyGoal = MutableStateFlow(DEFAULT_DAILY_GOAL)
 
     init {
         loadPersisted()
@@ -92,6 +99,18 @@ class CabinRepository(
 
     val savedExamSession: StateFlow<SavedExamSession?> = sessionStore.examSession
 
+    /** 每日目标（题/天），随保存立即落盘。 */
+    val dailyGoal: StateFlow<Int> = _dailyGoal.asStateFlow()
+
+    /** 最近 40 天的按日作答活动（本地自然日口径），供每日目标与连续打卡统计。 */
+    val dailyActivity: Flow<List<DailyActivity>> = _answerLog
+        .map { log -> aggregateDailyActivity(log.map { it.timestamp to it.isCorrect }) }
+
+    fun setDailyGoal(goal: Int) {
+        _dailyGoal.value = DailyGoalCalculator.normalize(goal)
+        persist()
+    }
+
     /**
      * 从内置题库加载、校验并建立题目列表。题库固定随应用打包，因此每次启动都重新解析，
      * 同时清理题库中已不存在的题目对应的旧进度与错题。
@@ -114,13 +133,14 @@ class CabinRepository(
         persist()
     }
 
-    /** 记录一次作答，并同步更新单题进度；答错时写入错题记录。 */
+    /** 记录一次作答，并同步更新单题进度；答错时写入错题记录，同时追加作答日志供每日目标统计。 */
     suspend fun recordAnswer(
         question: QuestionEntity,
         userAnswer: String,
         isCorrect: Boolean
     ) {
         val now = System.currentTimeMillis()
+        _answerLog.update { it + AnswerLogEntry(questionId = question.id, isCorrect = isCorrect, timestamp = now) }
         _progress.update { current ->
             val previous = current[question.id]
             current + (
@@ -225,14 +245,20 @@ class CabinRepository(
             val state = json.decodeFromString<PersistedState>(dataFile.readText(Charsets.UTF_8))
             _progress.value = state.progress.associateBy { it.questionId }
             _wrong.value = state.wrong.associateBy { it.questionId }
+            _answerLog.value = state.answerLog
+            _dailyGoal.value = DailyGoalCalculator.normalize(state.dailyGoal)
         }
     }
 
     private fun persist() {
         synchronized(persistLock) {
+            // 作答日志只保留最近 40 天，足够每日目标 / 连续打卡统计，避免文件无限增长。
+            val logCutoff = System.currentTimeMillis() - ANSWER_LOG_WINDOW_MILLIS
             val state = PersistedState(
                 progress = _progress.value.values.toList(),
-                wrong = _wrong.value.values.toList()
+                wrong = _wrong.value.values.toList(),
+                answerLog = _answerLog.value.filter { it.timestamp >= logCutoff },
+                dailyGoal = _dailyGoal.value
             )
             runCatching {
                 AtomicFile.write(dataFile, json.encodeToString(state))
@@ -243,6 +269,21 @@ class CabinRepository(
     @Serializable
     private data class PersistedState(
         val progress: List<StudyProgressEntity> = emptyList(),
-        val wrong: List<WrongQuestionEntity> = emptyList()
+        val wrong: List<WrongQuestionEntity> = emptyList(),
+        // 以下字段带默认值，兼容旧版本 progress.json（缺失时按空日志 / 默认目标处理）。
+        val answerLog: List<AnswerLogEntry> = emptyList(),
+        val dailyGoal: Int = DEFAULT_DAILY_GOAL
     )
+
+    /** 单次作答的日志条目：仅保留每日统计所需的最小字段。 */
+    @Serializable
+    private data class AnswerLogEntry(
+        val questionId: String,
+        val isCorrect: Boolean,
+        val timestamp: Long
+    )
+
+    private companion object {
+        const val ANSWER_LOG_WINDOW_MILLIS = 40L * 24 * 60 * 60 * 1000
+    }
 }

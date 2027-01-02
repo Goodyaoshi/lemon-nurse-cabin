@@ -26,6 +26,10 @@ interface QuestionDao {
 interface AnswerRecordDao {
     @Insert
     suspend fun insert(record: AnswerRecordEntity)
+
+    /** 观察某个时间点之后的作答流水（按时间升序），供每日目标按本地日聚合。 */
+    @Query("SELECT * FROM answer_records WHERE timestamp >= :sinceMillis ORDER BY timestamp ASC")
+    fun observeSince(sinceMillis: Long): Flow<List<AnswerRecordEntity>>
 }
 
 @Dao
