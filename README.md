@@ -15,8 +15,8 @@
 覆盖护理学基础、内科护理学、外科护理学三科 62 章。像考驾照刷科一那样：顺序过一遍、随机反复刷、
 错题单独练、按真实考试结构组卷模考，题目刷熟为止。
 
-> 题库、答题记录、错题本**全部只保存在本机**，应用不申请网络权限、不依赖任何云服务。
-> 内置题库随安装包打包，离线可用；卸载或清除数据后记录会丢失，备考期间请不要清理应用数据。
+> 题库、答题记录、错题本**全部只保存在本机**，不依赖任何云服务；仅当用户主动点击「检查更新」时才联网查询最新版本。
+> 内置题库随安装包打包，日常刷题完全离线可用；卸载或清除数据后记录会丢失，备考期间请不要清理应用数据。
 > 手机与电脑的数据各自独立保存、互不同步（双端都没有联网同步功能）。
 
 ---
@@ -66,6 +66,7 @@
   并用「最近 7 天」迷你柱状图回顾一周节奏；今天没达标也不会惩罚，继续保持就好。
 - 🏠 **学习概览**：已刷题数、当前错题总数、三科各自进度一屏掌握。
 - ▶️ **继续入口**：未完成的练习与暂停的模拟考试在首页都有提醒并可一键继续；模考页顶部「未完成的模拟考试」卡片同样可继续或放弃并重新组卷（需二次确认）。
+- 📥 **手动检查更新**：首页右上角「检查更新」按需查询 GitHub Releases（不自动检查、不后台下载、不静默安装）；发现新版本时按当前平台列出 APK / MSI / 便携版，下载统一经 `https://gh-proxy.org/` 代理并跳转系统浏览器完成，另附「复制链接」备用。应用未上架应用商店，弹窗内说明 Android「允许安装未知应用」与 Windows SmartScreen 放行步骤。
 - 🧩 **学习进度落库**：Android 端作答记录、错题、会话快照保存在本地 Room 数据库与 SharedPreferences；
   Windows 桌面版保存在 `%APPDATA%\LemonNurseCabin` 下的本地 JSON 文件，统计口径与手机端完全一致。
 
@@ -83,7 +84,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 | 学习数据 | `%APPDATA%\LemonNurseCabin\`：`progress.json`（作答进度与错题）、`sessions.json`（练习/考试断点） |
 | 窗口 | 默认 1200×820 的宽屏窗口，可自由缩放（最小 440×640）；关闭时会记住窗口大小，下次按上次尺寸打开 |
 | 自适应布局 | 窗口宽度 ≥ 900dp 时切换为左侧导航 + 首页/刷题设置/模考设置双列 + 错题本两列 + 答题页居中限宽；600–900dp 侧边导航单列居中；窄于 600dp（或把窗口拖窄）自动回到手机版的底部导航与单列排版 |
-| 离线 | 与 Android 端一致，内置 4600 题，不联网、不申请任何权限 |
+| 离线 | 与 Android 端一致，内置 4600 题，刷题全程离线；仅手动点「检查更新」时联网查询版本并经代理打开浏览器下载 |
 
 > 卸载或删除 `%APPDATA%\LemonNurseCabin` 会清空学习记录，备考期间请保留该目录；覆盖安装新版本会保留数据。
 > 模考进行中直接关闭窗口不会丢进度：关闭时会按当前剩余时间自动暂停并写入断点，下次打开到「模拟考试」页点「继续」即可接着作答。
@@ -296,7 +297,7 @@ Windows 版基于 **Compose Multiplatform 1.7.3（Compose for Desktop，JVM）**
 - KSP 2.0.21-1.0.28
 - Android Gradle Plugin 8.7.3 / Gradle 8.9
 - Windows 打包：Compose Desktop `jpackage`（MSI / 便携版 exe，Windows 主机上构建）
-- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`ExamAndUsabilityFlowTest`、`DesktopRepositoryTest`、`DailyGoalCalculatorTest`、`DailyGoalRepositoryTest`）
+- 单元测试：JUnit 4 + 自定义校验器测试（`QuestionBankValidatorTest`、题库契约测试、判分与模考测试、`PracticeSessionFlowTest`、`ExamAndUsabilityFlowTest`、`DesktopRepositoryTest`、`DailyGoalCalculatorTest`、`DailyGoalRepositoryTest`、`UpdateCheckerTest`）
 
 ---
 
@@ -389,7 +390,7 @@ Windows：
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-运行单元测试（Android 35 项 + 桌面端 25 项）：
+运行单元测试（Android 35 项 + 桌面端 31 项）：
 
 ```bash
 ./gradlew :app:testDebugUnitTest :desktop:test
@@ -407,7 +408,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.9.2
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.10.0
 ```
 
 产物位置：
@@ -452,7 +453,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.9.2`（tag `v1.9.2`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.10.0`（tag `v1.10.0`）；CI 构建时由 tag 覆盖 |
 
 ---
 

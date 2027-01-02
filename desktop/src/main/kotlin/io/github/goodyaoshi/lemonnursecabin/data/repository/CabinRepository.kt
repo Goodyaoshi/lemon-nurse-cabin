@@ -17,6 +17,8 @@ import io.github.goodyaoshi.lemonnursecabin.data.model.toEntity
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankException
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankSource
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankValidator
+import io.github.goodyaoshi.lemonnursecabin.data.source.DesktopUpdateBridge
+import io.github.goodyaoshi.lemonnursecabin.data.source.UpdateBridge
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +42,8 @@ import java.io.File
 class CabinRepository(
     private val questionSource: QuestionBankSource,
     private val sessionStore: SessionStore,
-    private val dataFile: File
+    private val dataFile: File,
+    val updateBridge: UpdateBridge = DesktopUpdateBridge()
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val persistLock = Any()

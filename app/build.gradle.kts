@@ -13,7 +13,7 @@ plugins {
  */
 val nurseVersionName = (findProperty("nurseVersionName") as String?)
     ?.takeIf { it.isNotBlank() }
-    ?: "1.9.2"
+    ?: "1.10.0"
 
 val nurseVersionCode: Int = (findProperty("nurseVersionCode") as String?)?.toIntOrNull()
     ?: run {

@@ -14,7 +14,7 @@ plugins {
  */
 val nurseVersionName = (findProperty("nurseVersionName") as String?)
     ?.takeIf { it.matches(Regex("^[0-9]+\\.[0-9]+\\.[0-9]+$")) }
-    ?: "1.9.2"
+    ?: "1.10.0"
 
 kotlin {
     compilerOptions {
@@ -55,6 +55,9 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "io.github.goodyaoshi.lemonnursecabin.MainKt"
+
+        // 把版本号注入运行 JVM，供「检查更新」对比当前版本使用（与 APK / MSI 版本同源）。
+        jvmArgs += listOf("-Dlemonnursecabin.version=$nurseVersionName")
 
         // 无 GPU/虚拟显示器的 CI 环境走查时传 -PsoftwareRender 强制 Skiko 软件渲染；
         // 正常发布与日常运行不带此参数，仍走硬件加速。

@@ -66,6 +66,7 @@ import io.github.goodyaoshi.lemonnursecabin.ui.screens.PracticeSessionScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.PracticeSetupScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.StartupErrorScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.StartupLoadingScreen
+import io.github.goodyaoshi.lemonnursecabin.ui.screens.UpdateCheckDialog
 import io.github.goodyaoshi.lemonnursecabin.ui.screens.WrongBookScreen
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.CabinTheme
 import io.github.goodyaoshi.lemonnursecabin.ui.theme.LeafGreenDark
@@ -113,6 +114,7 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
     val practiceState by viewModel.practiceState.collectAsStateWithLifecycle()
     val pendingMasteredQuestionId by viewModel.pendingMasteredQuestionId.collectAsStateWithLifecycle()
     val examState by viewModel.examState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     // 切到后台或锁屏时自动暂停考试计时，避免离开几分钟就被倒计时扣完而自动交卷。
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -216,7 +218,8 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                                             navigateToTab(Routes.EXAM)
                                         }
                                     },
-                                    onUpdateDailyGoal = viewModel::updateDailyGoal
+                                    onUpdateDailyGoal = viewModel::updateDailyGoal,
+                                    onCheckUpdates = viewModel::checkForUpdates
                                 )
                             }
                         }
@@ -349,6 +352,14 @@ private fun CabinMainContent(viewModel: CabinViewModel) {
                 }
             }
         }
+        UpdateCheckDialog(
+            state = updateState,
+            platform = viewModel.appPlatform,
+            onDismiss = viewModel::dismissUpdateState,
+            onRetry = viewModel::checkForUpdates,
+            onOpenDownload = viewModel::openUpdateDownload,
+            onCopyLink = viewModel::copyUpdateLink
+        )
     }
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.AlertDialog
@@ -87,7 +88,8 @@ fun HomeScreen(
     onContinuePractice: () -> Unit,
     onStartPractice: () -> Unit,
     onResumeExam: () -> Unit,
-    onUpdateDailyGoal: (Int) -> Unit
+    onUpdateDailyGoal: (Int) -> Unit,
+    onCheckUpdates: () -> Unit
 ) {
     val scrollState = rememberScrollState()
     val subjects = stats.subjects.ifEmpty {
@@ -103,7 +105,7 @@ fun HomeScreen(
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(8.dp))
-        HomeTopBar()
+        HomeTopBar(onCheckUpdates = onCheckUpdates)
         Spacer(Modifier.height(18.dp))
 
         if (savedExam != null) {
@@ -290,7 +292,7 @@ private fun SavedExamBanner(
 }
 
 @Composable
-private fun HomeTopBar() {
+private fun HomeTopBar(onCheckUpdates: () -> Unit) {
     val extra = CabinTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -325,6 +327,23 @@ private fun HomeTopBar() {
                 text = "把今天的努力，存进上岸账户",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        TextButton(
+            onClick = onCheckUpdates,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "检查更新",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1
             )
         }

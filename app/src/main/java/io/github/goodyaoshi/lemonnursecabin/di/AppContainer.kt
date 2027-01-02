@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.goodyaoshi.lemonnursecabin.data.local.CabinDatabase
 import io.github.goodyaoshi.lemonnursecabin.data.repository.CabinRepository
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SessionStore
+import io.github.goodyaoshi.lemonnursecabin.data.source.AndroidUpdateBridge
 import io.github.goodyaoshi.lemonnursecabin.data.source.AssetQuestionBankSource
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankSource
 
@@ -23,6 +24,7 @@ class AppContainer(context: Context) {
         database = database,
         questionSource = questionSource,
         seedPreferences = seedPreferences,
-        sessionStore = sessionStore
+        sessionStore = sessionStore,
+        updateBridge = AndroidUpdateBridge(appContext)
     )
 }

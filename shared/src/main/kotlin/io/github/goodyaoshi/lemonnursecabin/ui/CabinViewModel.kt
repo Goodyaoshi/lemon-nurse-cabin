@@ -5,16 +5,19 @@ import androidx.lifecycle.viewModelScope
 import io.github.goodyaoshi.lemonnursecabin.data.local.QuestionEntity
 import io.github.goodyaoshi.lemonnursecabin.data.local.SubjectWrongCount
 import io.github.goodyaoshi.lemonnursecabin.data.model.ALL_FILTER
+import io.github.goodyaoshi.lemonnursecabin.data.model.AppPlatform
 import io.github.goodyaoshi.lemonnursecabin.data.model.DAILY_GOAL_MAX
 import io.github.goodyaoshi.lemonnursecabin.data.model.DAILY_GOAL_MIN
 import io.github.goodyaoshi.lemonnursecabin.data.model.DailyGoalProgress
 import io.github.goodyaoshi.lemonnursecabin.data.model.HomeStats
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeMode
 import io.github.goodyaoshi.lemonnursecabin.data.model.PracticeResponse
+import io.github.goodyaoshi.lemonnursecabin.data.model.UpdateCheckState
 import io.github.goodyaoshi.lemonnursecabin.data.model.WrongQuestionItem
 import io.github.goodyaoshi.lemonnursecabin.data.repository.CabinRepository
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedExamSession
 import io.github.goodyaoshi.lemonnursecabin.data.repository.SavedPracticeSession
+import io.github.goodyaoshi.lemonnursecabin.data.source.UpdateChecker
 import io.github.goodyaoshi.lemonnursecabin.domain.AnswerGrader
 import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import io.github.goodyaoshi.lemonnursecabin.domain.ExamConfig
@@ -25,6 +28,7 @@ import io.github.goodyaoshi.lemonnursecabin.domain.planExamAnswerWrites
 import io.github.goodyaoshi.lemonnursecabin.domain.previewExam
 import io.github.goodyaoshi.lemonnursecabin.domain.rebuildExamPaper
 import io.github.goodyaoshi.lemonnursecabin.domain.remainingSeconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -46,7 +50,8 @@ import java.time.ZoneId
 
 /** 第二阶段 ViewModel：负责题库初始化、首页统计、刷题会话与继续刷题断点。 */
 class CabinViewModel(
-    private val repository: CabinRepository
+    private val repository: CabinRepository,
+    private val updateChecker: UpdateChecker = UpdateChecker()
 ) : ViewModel() {
 
     private val _startupState = MutableStateFlow<StartupState>(StartupState.Loading)
@@ -777,5 +782,43 @@ class CabinViewModel(
                     .onFailure { postMessage("保存模拟考试作答失败：${it.message ?: "未知错误"}") }
             }
         }
+    }
+
+    // ---- 手动检查更新（仅用户点击时触发，不自动检查、不自动下载安装）----
+
+    private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
+    val appPlatform: AppPlatform get() = repository.updateBridge.platform
+    val currentAppVersion: String get() = repository.updateBridge.currentVersion
+
+    private var updateCheckJob: Job? = null
+
+    fun checkForUpdates() {
+        if (_updateState.value is UpdateCheckState.Checking) return
+        updateCheckJob?.cancel()
+        _updateState.value = UpdateCheckState.Checking
+        updateCheckJob = viewModelScope.launch(Dispatchers.IO) {
+            _updateState.value = runCatching {
+                updateChecker.checkLatest(currentAppVersion, appPlatform)
+            }.getOrElse { UpdateCheckState.Failed("检查更新时发生异常：${it.message ?: "未知错误"}") }
+        }
+    }
+
+    fun dismissUpdateState() {
+        updateCheckJob?.cancel()
+        updateCheckJob = null
+        _updateState.value = UpdateCheckState.Idle
+    }
+
+    fun openUpdateDownload(url: String): Boolean {
+        val ok = repository.updateBridge.openInBrowser(url)
+        if (!ok) postMessage("无法唤起浏览器，请点「复制链接」后手动粘贴到浏览器打开。")
+        return ok
+    }
+
+    fun copyUpdateLink(url: String): Boolean {
+        val ok = repository.updateBridge.copyText(url)
+        postMessage(if (ok) "下载链接已复制，可粘贴到浏览器打开。" else "复制失败，请长按链接手动复制。")
+        return ok
     }
 }

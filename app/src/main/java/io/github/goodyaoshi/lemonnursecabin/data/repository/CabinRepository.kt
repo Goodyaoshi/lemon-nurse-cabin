@@ -27,6 +27,7 @@ import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankConfig
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankException
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankSource
 import io.github.goodyaoshi.lemonnursecabin.data.source.QuestionBankValidator
+import io.github.goodyaoshi.lemonnursecabin.data.source.UpdateBridge
 import io.github.goodyaoshi.lemonnursecabin.domain.DailyGoalCalculator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,8 @@ class CabinRepository(
     private val database: CabinDatabase,
     private val questionSource: QuestionBankSource,
     private val seedPreferences: SharedPreferences,
-    private val sessionStore: SessionStore
+    private val sessionStore: SessionStore,
+    val updateBridge: UpdateBridge
 ) {
     private val questionDao: QuestionDao = database.questionDao()
     private val answerRecordDao: AnswerRecordDao = database.answerRecordDao()
