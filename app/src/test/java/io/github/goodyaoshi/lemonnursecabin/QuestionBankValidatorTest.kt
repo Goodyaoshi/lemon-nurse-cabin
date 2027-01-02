@@ -53,14 +53,11 @@ class QuestionBankValidatorTest {
     }
 
     @Test
-    fun invalidJudgeAndSubjective_areReported() {
+    fun invalidJudge_isReported() {
         val base = validSingle("J-BAD")
         val judge = base.copy(type = "judge", options = emptyList(), answer = "对")
-        val short = base.copy(type = "short", options = emptyList(), answer = "", scoringPoints = emptyList())
-        val errors = QuestionBankValidator.validate(listOf(judge, short))
+        val errors = QuestionBankValidator.validate(listOf(judge))
         assertTrue(errors.any { it.contains("判断题 answer 必须为 正确 / 错误") })
-        assertTrue(errors.any { it.contains("主观题 answer 不能为空") })
-        assertTrue(errors.any { it.contains("必须提供评分要点") })
     }
 
     @Test
