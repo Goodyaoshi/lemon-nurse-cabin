@@ -186,7 +186,7 @@ fun PracticeSessionScreen(
                 text = if (state.isReviewingAnswered) {
                     "正在回看已答题目 · 仅查看解析，不重新计分"
                 } else {
-                    "左滑上一题 · 右滑下一题"
+                    "左滑下一题 · 右滑上一题"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (state.isReviewingAnswered) {
@@ -202,8 +202,8 @@ fun PracticeSessionScreen(
             modifier = Modifier
                 .weight(1f)
                 .horizontalSwipeNavigation(
-                    onSwipeLeft = onPrevious,
-                    onSwipeRight = { if (!state.isLastQuestion) onNext() }
+                    onSwipeToNext = { if (!state.isLastQuestion) onNext() },
+                    onSwipeToPrevious = onPrevious
                 )
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)

@@ -273,7 +273,7 @@ fun ExamSessionScreen(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "左滑上一题 · 右滑下一题 · 答题卡可跳题",
+                text = "左滑下一题 · 右滑上一题 · 答题卡可跳题",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
             )
@@ -283,8 +283,8 @@ fun ExamSessionScreen(
             modifier = Modifier
                 .weight(1f)
                 .horizontalSwipeNavigation(
-                    onSwipeLeft = onPrevious,
-                    onSwipeRight = { if (!state.isLastQuestion) onNext() }
+                    onSwipeToNext = { if (!state.isLastQuestion) onNext() },
+                    onSwipeToPrevious = onPrevious
                 )
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)

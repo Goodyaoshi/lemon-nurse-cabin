@@ -29,7 +29,7 @@
 - 🔁 **顺序练习 / 随机练习**：顺序巩固按章节推进，随机自测打乱题序避免机械记忆，可随时切换。
 - 🎯 **按题型筛选**：单选题、多选题、判断题分别练习，也可「全部题型」，与正式考试题型完全一致。
 - 📝 **即时判分与解析**：单选、判断点选即判并展开解析；多选题可反复勾选、点「确认答案」一次性判分。
-- 👆 **手势翻题**：答题区支持**左滑上一题、右滑下一题**，未作答也可自由翻看；底部按钮同样保留。
+- 👆 **手势翻题**：答题区支持**左滑下一题、右滑上一题**（与常见翻页手势一致），未作答也可自由翻看；底部按钮同样保留。
   Android 用手指滑动，Windows 桌面版用鼠标按住左右拖动即可（触摸屏同样支持）。
 - 👀 **回看不清空已答**：往回翻只改变当前查看的题目，已选选项、判分与解析都保留，不会要求重新作答；
   进度条按「本轮已答」推进，不会因回看倒退；多选题未提交的勾选在翻走再翻回、甚至重启后也保留。
@@ -55,7 +55,7 @@
 - ⏸ **随时暂停与断点续考**：点顶部暂停按钮或切到后台/锁屏都会自动暂停计时（锁屏离开不扣时间），答案、当前题号与剩余秒数保存在本机；首页会提示「有未完成的模拟考试」，点进去先停在暂停页，等点「继续考试」才开始扣时间。
 - 🛡 **防误操作**：答题页进度条按「已答 / 总题数」推进，答题卡跳题或回看不会倒退；「放弃本次考试」与「放弃这份试卷」都需要二次确认；系统返回键会先关闭弹层，成绩页返回同样走待自评确认流程。
 - ✅ **全自动判分**：交卷后系统按标准答案直接给分，无需人工自评，成绩即时生成。
-- 📊 **成绩与错题联动**：汇总总分、各题型得分与合格判定；答错的题自动收进错题本；答题区支持左滑上一题、右滑下一题与答题卡跳题。
+- 📊 **成绩与错题联动**：汇总总分、各题型得分与合格判定；答错的题自动收进错题本；答题区支持左滑下一题、右滑上一题与答题卡跳题。
 - ⚠️ **题量不足自动降级**：可用题量不够时按实际能抽到的题数组卷，并按实际满分重新计算合格线（`70%` 向上取整）。
 
 **首页与学习状态**
@@ -403,7 +403,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```powershell
 # 需要 JDK 17+ 与 WiX Toolset 3.x（jpackage 生成 MSI 用，安装 WiX 3.14 并确保 candle.exe 在 PATH 中）
-.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.8.0
+.\gradlew.bat :desktop:createReleaseDistributable :desktop:packageReleaseMsi -PnurseVersionName=1.8.1
 ```
 
 产物位置：
@@ -448,7 +448,7 @@ git push origin v1.6.0
 | 桌面端数据目录 | `desktop/src/main/kotlin/.../di/AppContainer.kt` | 默认 `%APPDATA%\LemonNurseCabin`，可用 `-Dlemonnursecabin.dataDir` 覆盖 |
 | 桌面端安装包 | `desktop/build.gradle.kts` | `packageName = LemonNurseCabin`，`upgradeUuid` 固定以支持覆盖升级 |
 | 网络权限 | 无 | 双端均不联网，纯离线 |
-| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.8.0`（tag `v1.8.0`）；CI 构建时由 tag 覆盖 |
+| 应用版本 | `app/build.gradle.kts` / `desktop/build.gradle.kts` / tag | 当前 `1.8.1`（tag `v1.8.1`）；CI 构建时由 tag 覆盖 |
 
 ---
 

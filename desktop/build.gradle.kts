@@ -14,7 +14,7 @@ plugins {
  */
 val nurseVersionName = (findProperty("nurseVersionName") as String?)
     ?.takeIf { it.matches(Regex("^[0-9]+\\.[0-9]+\\.[0-9]+$")) }
-    ?: "1.8.0"
+    ?: "1.8.1"
 
 kotlin {
     compilerOptions {

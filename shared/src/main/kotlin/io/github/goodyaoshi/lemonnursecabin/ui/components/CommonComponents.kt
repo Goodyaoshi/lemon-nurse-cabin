@@ -64,17 +64,18 @@ import java.util.Locale
 fun optionLetter(index: Int): String = ('A' + index).toString()
 
 /**
- * 水平滑动翻题手势：手指向左滑触发 [onSwipeLeft]，向右滑触发 [onSwipeRight]。
+ * 水平滑动翻题手势，遵循通用翻页惯例（翻书 / ViewPager）：
+ * 手指向左滑（从右往左）翻到下一题 [onSwipeToNext]，向右滑（从左往右）回到上一题 [onSwipeToPrevious]。
  * 位移超过阈值才生效，避免与纵向滚动和选项点击冲突；通过 rememberUpdatedState 保证回调不过期。
  */
 @Composable
 fun Modifier.horizontalSwipeNavigation(
-    onSwipeLeft: () -> Unit,
-    onSwipeRight: () -> Unit,
+    onSwipeToNext: () -> Unit,
+    onSwipeToPrevious: () -> Unit,
     thresholdDp: Dp = 72.dp
 ): Modifier {
-    val currentLeft by rememberUpdatedState(onSwipeLeft)
-    val currentRight by rememberUpdatedState(onSwipeRight)
+    val currentNext by rememberUpdatedState(onSwipeToNext)
+    val currentPrevious by rememberUpdatedState(onSwipeToPrevious)
     return pointerInput(Unit) {
         var totalDrag = 0f
         detectHorizontalDragGestures(
@@ -83,8 +84,10 @@ fun Modifier.horizontalSwipeNavigation(
             onDragEnd = {
                 val threshold = thresholdDp.toPx()
                 when {
-                    totalDrag <= -threshold -> currentLeft()
-                    totalDrag >= threshold -> currentRight()
+                    // 手指向左滑（位移为负）→ 露出右侧的下一题
+                    totalDrag <= -threshold -> currentNext()
+                    // 手指向右滑（位移为正）→ 露出左侧的上一题
+                    totalDrag >= threshold -> currentPrevious()
                 }
                 totalDrag = 0f
             },
